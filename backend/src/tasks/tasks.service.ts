@@ -1,6 +1,8 @@
 import { Prisma } from '../generated/prisma/client.js';
 import type { ListTasksQueryDto } from './dto/list-tasks-query.dto.js';
 import {
+  BadRequestException,
+  ConflictException,
   Inject,
   Injectable,
   NotFoundException,
@@ -11,29 +13,95 @@ import { TaskStatus } from '../generated/prisma/enums.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { CreateTaskDto } from './dto/create-task.dto.js';
 
+const uuidPattern =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
 @Injectable()
 export class TasksService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
-  async create(dto: CreateTaskDto): Promise<Task> {
-    try {
-      return await this.prisma.client.task.create({
-        data: {
-          title: dto.title,
-          description: dto.description ?? null,
-          categoryId: dto.categoryId ?? null,
-          startAt: new Date(dto.startAt),
-          endAt: new Date(dto.endAt),
-          priority: dto.priority,
-          status: TaskStatus.pending,
-        },
-      });
-    } catch {
-      // Không trả lỗi SQL hoặc credentials cho client.
-      throw new ServiceUnavailableException(
-        'Chưa thể lưu công việc. Vui lòng thử lại sau.',
+  /**
+   * [requestKey] là UUID do app tạo cho một lần nhập form. Gửi lại cùng khóa
+   * sau khi mất phản hồi trả về công việc đã lưu thay vì tạo bản thứ hai.
+   */
+  async create(dto: CreateTaskDto, requestKey?: unknown): Promise<Task> {
+    const data = {
+      title: dto.title,
+      description: dto.description ?? null,
+      categoryId: dto.categoryId ?? null,
+      startAt: new Date(dto.startAt),
+      endAt: new Date(dto.endAt),
+      priority: dto.priority,
+      status: TaskStatus.pending,
+    };
+    if (requestKey === undefined) {
+      try {
+        return await this.prisma.client.task.create({ data });
+      } catch {
+        // Không trả lỗi SQL hoặc credentials cho client.
+        throw new ServiceUnavailableException(
+          'Chưa thể lưu công việc. Vui lòng thử lại sau.',
+        );
+      }
+    }
+    if (typeof requestKey !== 'string' || !uuidPattern.test(requestKey)) {
+      throw new BadRequestException('Idempotency-Key phải là UUID.');
+    }
+    const id = requestKey.toLowerCase();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        const replay = await this.replayCreate(id, data);
+        if (replay) return replay;
+        return await this.prisma.client.task.create({ data: { ...data, id } });
+      } catch (error) {
+        if (error instanceof ConflictException) throw error;
+        // Hai lần gửi đồng thời: lần sau đọc lại bản vừa được lưu.
+        if (
+          attempt === 0 &&
+          error instanceof Prisma.PrismaClientKnownRequestError &&
+          error.code === 'P2002'
+        ) {
+          continue;
+        }
+        throw new ServiceUnavailableException(
+          'Chưa thể lưu công việc. Vui lòng thử lại sau.',
+        );
+      }
+    }
+    throw new ServiceUnavailableException(
+      'Chưa thể lưu công việc. Vui lòng thử lại sau.',
+    );
+  }
+
+  private async replayCreate(
+    id: string,
+    data: {
+      title: string;
+      description: string | null;
+      categoryId: string | null;
+      startAt: Date;
+      endAt: Date;
+      priority: Task['priority'];
+    },
+  ): Promise<Task | null> {
+    if (await this.prisma.client.taskTombstone.findUnique({ where: { taskId: id } })) {
+      throw new ConflictException('Công việc của yêu cầu này đã bị xóa.');
+    }
+    const saved = await this.prisma.client.task.findUnique({ where: { id } });
+    if (!saved) return null;
+    const same =
+      saved.title === data.title &&
+      saved.description === data.description &&
+      saved.categoryId === data.categoryId &&
+      saved.startAt.getTime() === data.startAt.getTime() &&
+      saved.endAt.getTime() === data.endAt.getTime() &&
+      saved.priority === data.priority;
+    if (!same) {
+      throw new ConflictException(
+        'Yêu cầu tạo này đã được lưu với nội dung khác. Tải lại danh sách để kiểm tra.',
       );
     }
+    return saved;
   }
 
   async getById(id: string): Promise<Task> {

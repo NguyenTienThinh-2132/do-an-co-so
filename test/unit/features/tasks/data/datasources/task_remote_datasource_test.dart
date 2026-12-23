@@ -115,6 +115,22 @@ void main() {
     expect(await api.create(draft()), isA<Success<Task>>());
   });
 
+  test('POST gửi Idempotency-Key khi draft có khóa, PUT thì không', () async {
+    const key = '6f1d2c3b-4a5e-4f60-8a7b-9c0d1e2f3a4b';
+    final seen = <String, String?>{};
+    final api = source((request) async {
+      seen[request.method] = request.headers['Idempotency-Key'];
+      expect(
+        (jsonDecode(utf8.decode(request.bodyBytes)) as Map).containsKey('requestId'),
+        isFalse,
+      );
+      return jsonResponse(fixture(), request.method == 'POST' ? 201 : 200);
+    });
+    expect(await api.create(draft().withRequestId(key)), isA<Success<Task>>());
+    expect(await api.update(id, draft().withRequestId(key)), isA<Success<Task>>());
+    expect(seen, {'POST': key, 'PUT': null});
+  });
+
   test('PUT nội dung và PATCH trạng thái dùng đúng route/body', () async {
     final methods = <String>[];
     final api = source((request) async {

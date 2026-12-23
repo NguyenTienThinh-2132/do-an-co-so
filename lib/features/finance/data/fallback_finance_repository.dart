@@ -5,20 +5,15 @@ import '../../jars/domain/jar_repository.dart';
 import 'fake_finance_repository.dart';
 import 'remote_finance_repository.dart';
 
-/// Wraps [RemoteFinanceRepository] and falls back to [FakeFinanceRepository]
-/// when the backend is unreachable.
+/// Uses demo data for read-only previews when the backend is unreachable.
 class FallbackFinanceRepository
     implements DashboardReader, ExpenseWriter, JarRepository {
   FallbackFinanceRepository({required this.remote});
 
   final RemoteFinanceRepository remote;
-  final _fake = FakeFinanceRepository();
 
   /// Forwards values from [primary]; on any error emits the result of [getFake].
-  Stream<T> _withFallback<T>(
-    Stream<T> primary,
-    Future<T> Function() getFake,
-  ) {
+  Stream<T> _withFallback<T>(Stream<T> primary, Future<T> Function() getFake) {
     StreamSubscription<T>? sub;
     late StreamController<T> controller;
 
@@ -61,17 +56,10 @@ class FallbackFinanceRepository
   );
 
   @override
-  Future<List<ExpenseSource>> getExpenseSources() async {
-    try {
-      return await remote.getExpenseSources();
-    } catch (_) {
-      return _fake.getExpenseSources();
-    }
-  }
+  Future<List<ExpenseSource>> getExpenseSources() => remote.getExpenseSources();
 
   @override
-  Future<void> recordExpense(ExpenseDraft draft) =>
-      remote.recordExpense(draft);
+  Future<void> recordExpense(ExpenseDraft draft) => remote.recordExpense(draft);
 
   @override
   Future<Jar> addJar({

@@ -40,8 +40,9 @@ class JarViewData {
   bool get isOverspent => remainingAmount < 0;
   IconData get icon => jarStyle(jar.styleKey).$1;
   Color get color => jarStyle(jar.styleKey).$2;
-  double get usageProgress =>
-      allocatedAmount > 0 ? (spentAmount / allocatedAmount).clamp(0.0, 1.0) : 0;
+  double get usageProgress => jar.availableFunds > 0
+      ? (spentAmount / jar.availableFunds).clamp(0.0, 1.0)
+      : 0;
   String get allocationLabel => formatBps(allocationBps);
 }
 

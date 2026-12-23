@@ -59,7 +59,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('tab-2')));
       await tester.pumpAndSettle();
       expect(find.byType(AssistantPage), findsOneWidget);
-      expect(find.text('Chế độ mô phỏng'), findsOneWidget);
+      expect(find.text('AI của FinAI, chạy trên máy'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('tab-3')));
       await tester.pumpAndSettle();
       expect(find.byType(TasksDayPage), findsOneWidget);

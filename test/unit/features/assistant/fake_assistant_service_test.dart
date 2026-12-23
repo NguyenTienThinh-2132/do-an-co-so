@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:finai/core/types/result.dart';
+import 'package:finai/features/dashboard/domain/dashboard_repository.dart';
 import 'package:finai/features/assistant/data/fake_assistant_service.dart';
 import 'package:finai/features/assistant/domain/assistant_models.dart';
 import 'package:finai/features/tasks/domain/ports/task_reader.dart';
@@ -49,11 +50,85 @@ TaskDto row(
     updatedAt: DateTime.utc(2026),
   ),
 );
+
+class FinanceReader implements DashboardReader {
+  FinanceReader(this.transactions, {this.fail = false});
+  final List<DashboardTransaction> transactions;
+  final bool fail;
+
+  @override
+  Stream<DashboardOverview> watchOverview(DateTime month) async* {
+    if (fail) throw StateError('offline');
+    yield DashboardOverview(
+      balance: 270000,
+      income: 0,
+      expense: 0,
+      budget: 0,
+      transactions: transactions,
+      upcoming: [],
+    );
+  }
+}
+
 void main() {
   final query = TaskQuery(
     start: DateTime(2026, 11, 13),
     end: DateTime(2026, 11, 14),
   );
+  test('đọc đúng khoản chi qua ranh giới tháng và hiển thị số dư', () async {
+    final start = DateTime(2026, 11, 30);
+    final end = DateTime(2026, 12, 2);
+    DashboardTransaction transaction(int amount, DateTime date) =>
+        DashboardTransaction(
+          id: '$amount',
+          title: 'Test',
+          amount: amount,
+          occurredAt: date.toUtc(),
+          category: FinanceCategory.other,
+        );
+    final taskReader = Reader([]);
+    final service = FakeAssistantService(
+      tasks: taskReader,
+      finance: FinanceReader([
+        transaction(-10000, start),
+        transaction(-20000, DateTime(2026, 12, 1)),
+        transaction(80000, start),
+        transaction(-40000, end),
+      ]),
+      delay: Duration.zero,
+    );
+    Future<String> ask(String text) async {
+      final events = await service
+          .reply(
+            AssistantRequest(
+              text: text,
+              query: TaskQuery(start: start, end: end),
+            ),
+          )
+          .toList();
+      return events.whereType<AssistantText>().single.text;
+    }
+
+    expect(await ask('Tổng chi'), contains('30.000 ₫'));
+    expect(await ask('Số dư'), contains('270.000 ₫'));
+    expect(taskReader.received, isNull);
+  });
+
+  test('dữ liệu tài chính rỗng và lỗi tải có kết quả riêng', () async {
+    final request = AssistantRequest(text: 'Chi tiêu', query: query);
+    Future<List<AssistantEvent>> ask({required bool fail}) =>
+        FakeAssistantService(
+          tasks: Reader([]),
+          finance: FinanceReader([], fail: fail),
+          delay: Duration.zero,
+        ).reply(request).toList();
+    expect(
+      (await ask(fail: false)).whereType<AssistantText>().single.text,
+      contains('Chưa có khoản chi'),
+    );
+    expect((await ask(fail: true)).single, isA<AssistantError>());
+  });
+
   Future<String> answer(Reader reader, String text) async {
     final events = await FakeAssistantService(
       tasks: reader,

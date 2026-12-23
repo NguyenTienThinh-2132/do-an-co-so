@@ -39,7 +39,7 @@ void main() {
       expect(find.textContaining('250000'), findsNothing);
       expect(find.textContaining('chưa xác minh'), findsOneWidget);
       expect(acknowledged, isFalse);
-      await tester.tap(find.text('Xác nhận đã nhận'));
+      await tester.tap(find.text('Bỏ qua thông báo'));
       await tester.pump();
       expect(acknowledged, isTrue);
     },

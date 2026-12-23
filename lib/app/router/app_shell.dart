@@ -3,11 +3,19 @@ import 'package:flutter/material.dart';
 import '../../features/dashboard/domain/dashboard_repository.dart';
 import '../../features/dashboard/presentation/providers/dashboard_controller.dart';
 import '../../features/dashboard/presentation/screens/dashboard_screen.dart';
+import '../../features/dashboard/presentation/widgets/expense_sheet.dart';
 import '../../features/finance/presentation/screens/cash_flow_screen.dart';
 import '../../features/jars/presentation/screens/jars_screen.dart';
 import '../../features/jars/domain/jar_repository.dart';
 import '../../features/jars/presentation/providers/jars_controller.dart';
+import '../../features/native_inbox/application/bank_drafts.dart';
+import '../../features/native_inbox/presentation/pending_bank_list.dart';
+import '../../features/profile/domain/notification_settings.dart';
+import '../../features/receipts/application/expense_capture.dart';
+import '../../features/receipts/application/receipt_review.dart';
 import '../theme/app_theme.dart';
+import '../../features/finance/domain/finance_planning.dart';
+import '../../features/finance/presentation/screens/finance_planning_screen.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({
@@ -18,13 +26,23 @@ class AppShell extends StatefulWidget {
     required this.tasksBuilder,
     required this.assistantBuilder,
     this.clock,
+    this.planning,
+    this.expenseCapture,
+    this.notificationSettings,
+    this.editor,
+    this.bankDrafts,
   });
   final DashboardReader dashboardReader;
+  final FinancePlanning? planning;
   final ExpenseWriter expenseWriter;
   final JarRepository jarRepository;
   final WidgetBuilder tasksBuilder;
   final WidgetBuilder assistantBuilder;
   final DateTime Function()? clock;
+  final ExpenseCapture? expenseCapture;
+  final NotificationSettings? notificationSettings;
+  final TransactionEditor? editor;
+  final BankDrafts? bankDrafts;
 
   @override
   State<AppShell> createState() => AppShellState();
@@ -35,6 +53,7 @@ class AppShellState extends State<AppShell> {
     reader: widget.dashboardReader,
     writer: widget.expenseWriter,
     clock: widget.clock,
+    expenseCapture: widget.expenseCapture,
   );
   int _index = 0;
   late final JarsController _jars = JarsController(widget.jarRepository);
@@ -46,7 +65,106 @@ class AppShellState extends State<AppShell> {
   }
 
   void selectTab(int index) => setState(() => _index = index);
+  void openCashFlowToday() {
+    _dashboard.selectMonth((widget.clock ?? DateTime.now)().toLocal());
+    selectTab(4);
+  }
+
   void _openAssistant([String? prompt]) => selectTab(2);
+
+  Future<void> _reviewDraft(BuildContext context, BankDraft draft) async {
+    final expense = BankExpense.fromDraft(draft);
+    if (expense == null) return;
+    await reviewExpense(context, bankExpense: expense);
+    await widget.bankDrafts?.reload();
+  }
+
+  Widget _pendingList(BuildContext context, BankDrafts drafts, {int? limit}) =>
+      PendingBankList(
+        drafts: drafts,
+        visible: _dashboard.balanceVisible,
+        limit: limit,
+        onShowAll: openPending,
+        onReview: widget.expenseCapture == null
+            ? null
+            : (draft) => _reviewDraft(context, draft),
+      );
+
+  /// Mở danh sách chờ, cũng dùng khi chạm thông báo nhắc.
+  void openPending() {
+    final drafts = widget.bankDrafts;
+    if (drafts == null || !mounted) return;
+    selectTab(0);
+    drafts.reload();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (context) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
+        ),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                'Chờ xác nhận',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+              const Text(
+                'Đọc từ thông báo ngân hàng, chưa tính vào số dư. Chạm một khoản để sửa.',
+                style: TextStyle(fontSize: 12, color: AppColors.muted),
+              ),
+              _pendingList(context, drafts),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openPlanning(BuildContext context, {required bool jars}) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FinancePlanningScreen(
+          repository: widget.planning!,
+          month: _dashboard.month,
+          moneyVisible: _dashboard.balanceVisible,
+          showJars: jars,
+          onMonthChanged: _dashboard.selectMonth,
+        ),
+      ),
+    );
+  }
+
+  Future<void> reviewExpense(
+    BuildContext context, {
+    BankExpense? bankExpense,
+    ReceiptReview? receiptReview,
+  }) async {
+    if (widget.expenseCapture == null) return;
+    await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      isDismissible: false,
+      enableDrag: false,
+      builder: (_) => ExpenseSheet(
+        onSave: _dashboard.addExpense,
+        onReconciled: _dashboard.showResolvedExpense,
+        date: _dashboard.clock(),
+        isDemo: _dashboard.overview?.isDemo ?? false,
+        isPersistent: _dashboard.overview?.isPersistent ?? false,
+        loadSources: _dashboard.getExpenseSources,
+        capture: widget.expenseCapture,
+        bankExpense: bankExpense,
+        receiptReview: receiptReview,
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -61,17 +179,46 @@ class AppShellState extends State<AppShell> {
               DashboardScreen(
                 controller: _dashboard,
                 onAssistantRequested: _openAssistant,
+                notificationSettings: widget.notificationSettings,
+                editor: widget.editor,
+                pendingBanner: widget.bankDrafts == null
+                    ? null
+                    : PendingBankBanner(
+                        drafts: widget.bankDrafts!,
+                        onTap: openPending,
+                      ),
+                pendingRows: widget.bankDrafts == null
+                    ? null
+                    : ListenableBuilder(
+                        listenable: _dashboard,
+                        builder: (context, _) =>
+                            _pendingList(context, widget.bankDrafts!, limit: 2),
+                      ),
+                onPlanning: widget.planning == null
+                    ? null
+                    : () => _openPlanning(context, jars: false),
               ),
               ListenableBuilder(
                 listenable: _dashboard,
                 builder: (context, _) => JarsScreen(
                   controller: _jars,
                   moneyVisible: _dashboard.balanceVisible,
+                  onPlanning: widget.planning == null
+                      ? null
+                      : () => _openPlanning(context, jars: true),
                 ),
               ),
-              Builder(builder: widget.assistantBuilder),
+              TickerMode(
+                enabled: _index == 2,
+                child: Builder(builder: widget.assistantBuilder),
+              ),
               Builder(builder: widget.tasksBuilder),
-              CashFlowScreen(controller: _dashboard),
+              CashFlowScreen(
+                controller: _dashboard,
+                onPlanning: widget.planning == null
+                    ? null
+                    : () => _openPlanning(context, jars: false),
+              ),
             ],
           ),
         ),

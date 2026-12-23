@@ -103,8 +103,12 @@ class _DeleteJarSheetState extends State<DeleteJarSheet> {
   bool _busy = false;
   String? _error;
 
+  bool get _needsRecipient =>
+      widget.jar.allocationBps > 0 &&
+      widget.overview.jars.any((jar) => jar.id != widget.jar.id);
+
   Future<void> _delete() async {
-    if (_busy || (widget.jar.allocationBps > 0 && _recipient == null)) return;
+    if (_busy || (_needsRecipient && _recipient == null)) return;
     setState(() {
       _busy = true;
       _error = null;
@@ -157,7 +161,7 @@ class _DeleteJarSheetState extends State<DeleteJarSheet> {
           'Tổng số dư tài khoản giữ nguyên. Lịch sử phân bổ và các khoản chi cũ vẫn được lưu.',
           style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.muted),
         ),
-        if (widget.jar.allocationBps > 0) ...[
+        if (_needsRecipient) ...[
           const SizedBox(height: 20),
           Text(
             'Chuyển ${formatBps(widget.jar.allocationBps)} tỷ lệ sang hũ khác để tổng vẫn là 100%.',
@@ -203,7 +207,7 @@ class _DeleteJarSheetState extends State<DeleteJarSheet> {
     action: FilledButton.icon(
       key: const ValueKey('confirm-delete-jar'),
       style: FilledButton.styleFrom(backgroundColor: AppColors.pink),
-      onPressed: _busy || (widget.jar.allocationBps > 0 && _recipient == null)
+      onPressed: _busy || (_needsRecipient && _recipient == null)
           ? null
           : _delete,
       icon: const Icon(Icons.delete_outline_rounded),

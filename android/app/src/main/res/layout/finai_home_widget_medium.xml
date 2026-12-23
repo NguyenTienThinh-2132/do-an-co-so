@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Khổ 3x2: câu vui cạnh nhân vật, số chi và công việc ở dưới. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_background"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no"
+        android:src="@drawable/widget_nhac_viec"/>
+    <LinearLayout android:orientation="vertical"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:paddingLeft="14dp" android:paddingRight="12dp" android:paddingBottom="9dp">
+        <LinearLayout android:orientation="horizontal" android:baselineAligned="false"
+            android:layout_width="match_parent" android:layout_height="0dp"
+            android:layout_weight="1">
+            <TextView android:id="@+id/widget_caption"
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="54" android:gravity="center_vertical"
+                android:maxLines="3" android:ellipsize="end" android:textStyle="bold"
+                android:textSize="15sp" android:textColor="#211539"
+                android:text="Ghé FinAI chút nha"/>
+            <FrameLayout android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="46"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_cash_row" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/widget_expense_label"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end"
+                android:textSize="11sp" android:textColor="#211539"
+                android:text="Chi hôm nay"/>
+            <TextView android:id="@+id/widget_expense"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end" android:textStyle="bold"
+                android:textSize="17sp" android:textColor="#211539"
+                android:text="Mở FinAI"/>
+        </LinearLayout>
+        <LinearLayout android:id="@+id/widget_task_row" android:orientation="vertical"
+            android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:id="@+id/widget_task"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end"
+                android:textSize="12sp" android:textColor="#211539"
+                android:text="Mở FinAI"/>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

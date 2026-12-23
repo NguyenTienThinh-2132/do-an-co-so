@@ -9,10 +9,12 @@ class BankNoticeCard extends StatelessWidget {
     required this.event,
     required this.showContent,
     required this.onAcknowledge,
+    this.onReviewExpense,
   });
   final NativeEvent event;
   final bool showContent;
   final VoidCallback? onAcknowledge;
+  final VoidCallback? onReviewExpense;
   @override
   Widget build(BuildContext context) {
     final result = const BankNotificationParser().parse(event);
@@ -61,13 +63,21 @@ class BankNoticeCard extends StatelessWidget {
                     : 'Chưa tách được giao dịch',
               ),
             Text(result.reason),
-            const Text(
-              'Chỉ đọc tham khảo • chưa lưu giao dịch',
-              style: TextStyle(fontSize: 12),
+            Text(
+              onReviewExpense == null
+                  ? 'Chỉ đọc tham khảo • chưa lưu giao dịch'
+                  : 'Thông báo đang chờ đối soát',
+              style: const TextStyle(fontSize: 12),
             ),
+            if (showContent && onReviewExpense != null)
+              FilledButton.tonalIcon(
+                onPressed: onReviewExpense,
+                icon: const Icon(Icons.link_rounded),
+                label: const Text('Đối soát khoản chi'),
+              ),
             TextButton(
               onPressed: onAcknowledge,
-              child: const Text('Xác nhận đã nhận'),
+              child: const Text('Bỏ qua thông báo'),
             ),
           ],
         ),

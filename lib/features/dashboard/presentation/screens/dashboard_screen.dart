@@ -2,20 +2,38 @@ import 'package:flutter/material.dart';
 
 import '../../../../app/theme/app_theme.dart';
 import '../../../../core/utils/money_format.dart';
+import '../../../../core/utils/request_id.dart';
 import '../../../../core/widgets/money_text.dart';
 import '../../../../core/widgets/finance_month_picker.dart';
+import '../../../jars/domain/jar_repository.dart';
+import '../../../profile/domain/notification_settings.dart';
+import '../../../profile/presentation/notification_settings_section.dart';
 import '../../domain/dashboard_repository.dart';
 import '../providers/dashboard_controller.dart';
 import '../widgets/dashboard_cards.dart';
 import '../widgets/expense_sheet.dart';
+import '../widgets/transaction_form.dart';
 
 class DashboardScreen extends StatelessWidget {
   const DashboardScreen({
     super.key,
     required this.controller,
     required this.onAssistantRequested,
+    this.onPlanning,
+    this.notificationSettings,
+    this.editor,
+    this.pendingBanner,
+    this.pendingRows,
   });
   final DashboardController controller;
+  final VoidCallback? onPlanning;
+  final NotificationSettings? notificationSettings;
+
+  /// Null khi chưa có API sửa/xóa; khi đó giao dịch chỉ để xem.
+  final TransactionEditor? editor;
+
+  /// Khoản ngân hàng chờ xác nhận, do AppShell dựng.
+  final Widget? pendingBanner, pendingRows;
   final void Function([String? prompt]) onAssistantRequested;
 
   @override
@@ -79,12 +97,19 @@ class DashboardScreen extends StatelessWidget {
                         onToggle: controller.toggleBalance,
                         month: controller.month,
                       ),
+                      ?pendingBanner,
                       const SizedBox(height: 16),
-                      BudgetCard(
-                        overview: data,
-                        visible: controller.balanceVisible,
-                        onTap: () => _showBudget(context, data),
-                      ),
+                      if (onPlanning != null && data.budget == 0)
+                        OutlinedButton(
+                          onPressed: onPlanning,
+                          child: const Text('Thiết lập ngân sách tháng'),
+                        )
+                      else
+                        BudgetCard(
+                          overview: data,
+                          visible: controller.balanceVisible,
+                          onTap: onPlanning ?? () => _showBudget(context, data),
+                        ),
                       const SizedBox(height: 24),
                       _sectionTitle(context, 'Tiện ích của bạn'),
                       const SizedBox(height: 14),
@@ -108,7 +133,7 @@ class DashboardScreen extends StatelessWidget {
                           _quickAction(
                             'Ngân sách',
                             Icons.donut_small_outlined,
-                            () => _showBudget(context, data),
+                            onPlanning ?? () => _showBudget(context, data),
                           ),
                           const SizedBox(width: 10),
                           _quickAction(
@@ -167,6 +192,7 @@ class DashboardScreen extends StatelessWidget {
                         action: 'Xem tất cả',
                         onAction: () => _showTransactions(context, data),
                       ),
+                      ?pendingRows,
                       const SizedBox(height: 12),
                       HomeCard(
                         padding: const EdgeInsets.symmetric(
@@ -339,6 +365,10 @@ class DashboardScreen extends StatelessWidget {
                   ? 'Hồ sơ và số dư khởi tạo là dữ liệu mẫu. Các thay đổi tài chính được lưu trên máy chủ.'
                   : 'Bạn đang dùng hồ sơ và dữ liệu mẫu trong bộ nhớ; các thay đổi sẽ mất khi khởi động lại ứng dụng.',
             ),
+            if (notificationSettings != null) ...[
+              const SizedBox(height: 20),
+              NotificationSettingsSection(settings: notificationSettings!),
+            ],
           ]),
           icon: Container(
             width: 35,
@@ -556,8 +586,12 @@ class DashboardScreen extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      isDismissible: controller.expenseCapture == null,
+      enableDrag: controller.expenseCapture == null,
       builder: (_) => ExpenseSheet(
         onSave: controller.addExpense,
+        capture: controller.expenseCapture,
+        onReconciled: controller.showResolvedExpense,
         date: controller.clock(),
         isDemo: data.isDemo,
         isPersistent: data.isPersistent,
@@ -589,6 +623,12 @@ class DashboardScreen extends StatelessWidget {
           style: const TextStyle(color: AppColors.muted, fontSize: 12),
         ),
         const SizedBox(height: 12),
+        if (editor != null && data.isPersistent)
+          OutlinedButton.icon(
+            onPressed: () => _openForm(context),
+            icon: const Icon(Icons.add_rounded, size: 18),
+            label: const Text('Thêm khoản thu'),
+          ),
         if (data.transactions.isEmpty)
           const Text('Chưa có giao dịch trong tháng này.'),
         for (final transaction in data.transactions)
@@ -619,6 +659,14 @@ class DashboardScreen extends StatelessWidget {
     Text(
       'Ngày ${transaction.occurredAt.day}/${transaction.occurredAt.month}/${transaction.occurredAt.year}',
     ),
+    for (final source in transaction.sources) ...[
+      const SizedBox(height: 8),
+      Text(
+        source.kind == 'receipt'
+            ? 'Hóa đơn${source.day == null ? '' : ' · ${source.day}'}'
+            : 'Đã đối soát thông báo ngân hàng',
+      ),
+    ],
     const SizedBox(height: 8),
     Text(
       'Danh mục: ${transaction.amount > 0 ? 'Thu nhập' : categoryAppearance(transaction.category).$3}',
@@ -629,7 +677,82 @@ class DashboardScreen extends StatelessWidget {
       const SizedBox(height: 6),
       Text(transaction.note!),
     ],
+    if (editor != null && controller.overview?.isPersistent == true) ...[
+      const SizedBox(height: 20),
+      Builder(
+        builder: (context) => Row(
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: () => _deleteTransaction(context, transaction),
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                label: const Text('Xóa'),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: () => _openForm(context, transaction),
+                icon: const Icon(Icons.edit_outlined, size: 18),
+                label: const Text('Sửa'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ],
   ]);
+
+  /// [context] nằm trong bảng đang mở; lưu xong đóng luôn bảng cũ vì số đã đổi.
+  Future<void> _openForm(
+    BuildContext context, [
+    DashboardTransaction? transaction,
+  ]) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => TransactionForm(
+        initial: transaction,
+        now: controller.clock(),
+        loadSources: controller.getExpenseSources,
+        onSave: (draft) => transaction == null
+            ? editor!.recordIncome(draft)
+            : editor!.updateTransaction(transaction.id, draft),
+      ),
+    );
+    if (saved != true) return;
+    navigator.popUntil((route) => route.isFirst);
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          transaction == null ? 'Đã thêm khoản thu.' : 'Đã sửa giao dịch.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _deleteTransaction(
+    BuildContext context,
+    DashboardTransaction transaction,
+  ) async {
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final deleted = await showDialog<bool>(
+      context: context,
+      builder: (_) => _DeleteDialog(
+        title: transaction.title,
+        amount: formatVnd(transaction.amount.abs()),
+        onDelete: (requestId) =>
+            editor!.deleteTransaction(transaction.id, requestId),
+      ),
+    );
+    if (deleted != true) return;
+    navigator.popUntil((route) => route.isFirst);
+    messenger.showSnackBar(const SnackBar(content: Text('Đã xóa giao dịch.')));
+  }
 
   void _showUpcoming(BuildContext context, DashboardOverview data) =>
       _sheet(context, 'Mốc thu chi sắp tới', [
@@ -753,4 +876,61 @@ class DashboardScreen extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _DeleteDialog extends StatefulWidget {
+  const _DeleteDialog({
+    required this.title,
+    required this.amount,
+    required this.onDelete,
+  });
+  final String title, amount;
+  final Future<void> Function(String requestId) onDelete;
+
+  @override
+  State<_DeleteDialog> createState() => _DeleteDialogState();
+}
+
+class _DeleteDialogState extends State<_DeleteDialog> {
+  final _requestId = newRequestId();
+  bool _busy = false;
+  String? _error;
+
+  Future<void> _delete() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.onDelete(_requestId);
+      if (mounted) Navigator.pop(context, true);
+    } catch (failure) {
+      if (!mounted) return;
+      setState(() {
+        _busy = false;
+        _error = failure is FinanceRuleException
+            ? failure.message
+            : 'Chưa xóa được. Bạn thử lại nhé.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Xóa giao dịch?'),
+    content: Text(
+      _error ??
+          '${widget.title} · ${widget.amount}. Số dư và hũ sẽ được tính lại. Không hoàn tác được.',
+    ),
+    actions: [
+      TextButton(
+        onPressed: _busy ? null : () => Navigator.pop(context, false),
+        child: const Text('Giữ lại'),
+      ),
+      FilledButton(
+        onPressed: _busy ? null : _delete,
+        child: Text(_busy ? 'Đang xóa...' : 'Xóa'),
+      ),
+    ],
+  );
 }

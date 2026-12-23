@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../domain/dashboard_repository.dart';
+import '../../../receipts/application/expense_capture.dart';
+import '../../../receipts/domain/expense_reconciliation.dart';
 
 class DashboardController extends ChangeNotifier {
   DashboardController({
     required this.reader,
     required this.writer,
+    this.expenseCapture,
     DateTime Function()? clock,
   }) : clock = clock ?? DateTime.now {
     final now = this.clock();
@@ -17,6 +20,7 @@ class DashboardController extends ChangeNotifier {
 
   final DashboardReader reader;
   final ExpenseWriter writer;
+  final ExpenseCapture? expenseCapture;
   final DateTime Function() clock;
   StreamSubscription<DashboardOverview>? _subscription;
   late DateTime month;
@@ -66,6 +70,13 @@ class DashboardController extends ChangeNotifier {
   }
 
   Future<List<ExpenseSource>> getExpenseSources() => writer.getExpenseSources();
+
+  void showResolvedExpense(ExpenseReconcileResult result) {
+    final date = result.occurredAt.toLocal();
+    if (month.year != date.year || month.month != date.month) {
+      selectMonth(date);
+    }
+  }
 
   @override
   void dispose() {

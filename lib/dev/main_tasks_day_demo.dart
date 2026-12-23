@@ -12,16 +12,24 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
+import '../features/native_inbox/application/bank_drafts.dart';
+import '../features/native_inbox/integration/android_bank_draft_store.dart';
+import '../features/native_inbox/integration/home_widget_sync.dart';
 import '../features/native_inbox/integration/android_tv3_bridge.dart';
 import '../features/native_inbox/application/native_inbox_consumer.dart';
-import '../features/native_inbox/domain/native_inbox_port.dart';
 import '../features/native_inbox/presentation/native_inbox_page.dart';
+import '../features/profile/presentation/notification_access_dialog.dart';
+import '../features/receipts/application/expense_capture.dart';
+import '../features/receipts/application/receipt_review.dart';
+import '../features/receipts/data/receipt_scanner.dart';
 import '../features/tasks/domain/ports/task_reminder_port.dart';
 import '../features/tasks/application/task_reminder_editor_controller.dart';
 import '../features/tasks/integration/reminder_task_repository.dart';
 import '../features/tasks/integration/repository_task_reader.dart';
 import '../features/assistant/application/assistant_controller.dart';
-import '../features/assistant/data/fake_assistant_service.dart';
+import '../features/assistant/data/remote_assistant_service.dart';
+import '../features/assistant/domain/assistant_models.dart';
+import '../features/assistant/finai_ai/finai_ai.dart';
 import '../features/assistant/presentation/assistant_page.dart';
 
 import 'package:http/http.dart' as http;
@@ -46,7 +54,16 @@ void main() => runApp(const TasksDemoApp());
 
 /// Chỉ router/composition root demo; không thay shell hoặc router của nhóm.
 class TasksDemoApp extends StatefulWidget {
-  const TasksDemoApp({super.key, this.repository, this.now, this.finance});
+  const TasksDemoApp({
+    super.key,
+    this.repository,
+    this.now,
+    this.finance,
+    this.scanImage,
+    this.assistant,
+  });
+  final Future<ScannedReceipt?> Function(ReceiptImageSource)? scanImage;
+  final RemoteAssistantService? assistant;
   final TaskRepository? repository;
   final FinanceBindings? finance;
   final DateTime Function()? now;
@@ -60,7 +77,28 @@ class _TasksDemoAppState extends State<TasksDemoApp>
   final _shell = GlobalKey<AppShellState>();
   final _calendarVersion = ValueNotifier<int>(0);
   NativeInboxConsumer? _inbox;
-  NativeInboxPort? _nativePort;
+  BankDrafts? _drafts;
+  HomeWidgetSync? _homeWidget;
+  AndroidTV3Bridge? _nativePort;
+
+  Future<void> _reviewChatReceipt(
+    BuildContext context,
+    ReceiptReview receipt,
+  ) async {
+    await _shell.currentState?.reviewExpense(context, receiptReview: receipt);
+  }
+
+  /// Lần mở đầu: hỏi quyền hiện thông báo, rồi quyền đọc thông báo ngân hàng.
+  Future<void> _askPermissions(AndroidTV3Bridge native) async {
+    await native.requestNotificationsOnFirstOpen();
+    if (!await native.shouldIntroduceAccess()) return;
+    final context = _navigator.currentContext;
+    if (context == null || !context.mounted) return;
+    if (await showNotificationAccessDialog(context)) {
+      await native.openAccessSettings();
+    }
+  }
+
   TaskReminderPort? _reminderPort;
   TaskReminderCoordinator? _reminders;
   http.Client? _client;
@@ -117,9 +155,39 @@ class _TasksDemoAppState extends State<TasksDemoApp>
           delegate: _ownedRepository!,
           reminders: _reminders!,
         );
+        _drafts = BankDrafts(
+          const AndroidBankDraftStore(),
+          widget.finance?.expenseWriter,
+          editor: widget.finance?.editor,
+          reconciler: widget.finance?.reconciler,
+        )..reload();
+        final finance = widget.finance?.dataReader;
+        if (finance != null) {
+          _homeWidget = HomeWidgetSync(
+            finance,
+            _repository,
+            widget.now ?? DateTime.now,
+          )..refresh();
+        }
         _inbox = NativeInboxConsumer(
           port: native,
           handle: (event) async {
+            if (event.kind == 'bankNotification') return _drafts!.stage(event);
+            if (event.kind == 'cashOpen' ||
+                event.kind == 'tasksOpen' ||
+                event.kind == 'pendingOpen') {
+              final shell = _shell.currentState;
+              if (shell == null) return false;
+              _navigator.currentState!.popUntil((route) => route.isFirst);
+              if (event.kind == 'pendingOpen') {
+                shell.openPending();
+              } else if (event.kind == 'cashOpen') {
+                shell.openCashFlowToday();
+              } else {
+                shell.selectTab(3);
+              }
+              return true;
+            }
             if (event.kind != 'taskOpen') return false;
             final id = event.data['taskId'];
             if (id is! String ||
@@ -127,6 +195,7 @@ class _TasksDemoAppState extends State<TasksDemoApp>
                 _navigator.currentState == null) {
               return false;
             }
+            _navigator.currentState!.popUntil((route) => route.isFirst);
             _shell.currentState?.selectTab(3);
             unawaited(
               _navigator.currentState!.pushNamed<void>(
@@ -138,7 +207,9 @@ class _TasksDemoAppState extends State<TasksDemoApp>
         );
         WidgetsBinding.instance.addObserver(this);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _inbox?.start();
+          if (!mounted) return;
+          _inbox?.start();
+          unawaited(_askPermissions(native));
         });
       } else {
         _repository = _ownedRepository!;
@@ -164,7 +235,9 @@ class _TasksDemoAppState extends State<TasksDemoApp>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _ownedRepository?.refresh();
+      _homeWidget?.refresh();
       unawaited(_inbox?.recover());
+      unawaited(_drafts?.reload());
     }
   }
 
@@ -219,7 +292,6 @@ class _TasksDemoAppState extends State<TasksDemoApp>
         Navigator.pushNamed(context, '/assistant');
       }
     },
-    onInbox: () => Navigator.pushNamed(context, '/native-inbox'),
     reminderChanges: _reminders,
     hasReminderWarning: () => _reminders?.hasWarnings ?? false,
     retryReminderSync: () => unawaited(_reminders?.retryAll()),
@@ -241,9 +313,21 @@ class _TasksDemoAppState extends State<TasksDemoApp>
       builder = (_) => AppShell(
         key: _shell,
         dashboardReader: widget.finance!.dashboardReader,
+        planning: widget.finance!.planning,
         expenseWriter: widget.finance!.expenseWriter,
         jarRepository: widget.finance!.jars,
+        expenseCapture: widget.finance!.reconciler == null
+            ? null
+            : ExpenseCapture(
+                ledger: widget.finance!.reconciler!,
+                scanner: widget.finance!.receiptScanner,
+                inbox: _nativePort,
+                drafts: _drafts?.store,
+              ),
         clock: widget.now,
+        notificationSettings: _nativePort,
+        editor: widget.finance!.editor,
+        bankDrafts: _drafts,
         tasksBuilder: (context) => ValueListenableBuilder(
           valueListenable: _calendarVersion,
           builder: (context, _, _) => _tasksPage(context),
@@ -252,6 +336,14 @@ class _TasksDemoAppState extends State<TasksDemoApp>
           valueListenable: _calendarVersion,
           builder: (_, _, _) => _AssistantRoute(
             repository: _repository,
+            finance: widget.finance,
+            now: widget.now,
+            recognizeSpeech: _nativePort?.recognizeSpeech,
+            scanImage: widget.scanImage,
+            assistant: widget.assistant,
+            reviewExpense: widget.finance?.reconciler == null
+                ? null
+                : _reviewChatReceipt,
             query: TaskCalendarRange(_selectedDate, _mode).queryLike(
               TaskQuery(
                 start: _controller.state.query.start,
@@ -270,11 +362,31 @@ class _TasksDemoAppState extends State<TasksDemoApp>
     } else if (parts != null &&
         parts.length == 1 &&
         parts[0] == 'native-inbox') {
-      builder = (_) =>
-          NativeInboxPage(port: _nativePort, permissions: _reminderPort);
+      builder = (_) => NativeInboxPage(
+        port: _nativePort,
+        permissions: _reminderPort,
+        drafts: _drafts,
+        consumer: _inbox,
+        reviewExpense: widget.finance?.reconciler == null
+            ? null
+            : (context, expense) async {
+                await _shell.currentState?.reviewExpense(
+                  context,
+                  bankExpense: expense,
+                );
+              },
+      );
     } else if (parts != null && parts.length == 1 && parts[0] == 'assistant') {
       builder = (_) => _AssistantRoute(
         repository: _repository,
+        finance: widget.finance,
+        now: widget.now,
+        recognizeSpeech: _nativePort?.recognizeSpeech,
+        scanImage: widget.scanImage,
+        assistant: widget.assistant,
+        reviewExpense: widget.finance?.reconciler == null
+            ? null
+            : _reviewChatReceipt,
         query: TaskCalendarRange(_selectedDate, _mode).queryLike(
           TaskQuery(
             start: _controller.state.query.start,
@@ -333,6 +445,8 @@ class _TasksDemoAppState extends State<TasksDemoApp>
     _deleteController.dispose();
     WidgetsBinding.instance.removeObserver(this);
     _inbox?.dispose();
+    _drafts?.dispose();
+    _homeWidget?.dispose();
     _reminders?.dispose();
     _ownedRepository?.dispose();
     final cacheDatabase = _taskCacheDatabase;
@@ -452,38 +566,152 @@ class _RecordRouteState extends State<_RecordRoute> {
 }
 
 class _AssistantRoute extends StatefulWidget {
-  const _AssistantRoute({required this.repository, required this.query});
+  const _AssistantRoute({
+    required this.repository,
+    required this.query,
+    this.finance,
+    this.now,
+    this.recognizeSpeech,
+    this.scanImage,
+    this.assistant,
+    this.reviewExpense,
+  });
+  final Future<String?> Function()? recognizeSpeech;
+  final Future<ScannedReceipt?> Function(ReceiptImageSource)? scanImage;
+  final RemoteAssistantService? assistant;
+  final Future<void> Function(BuildContext, ReceiptReview)? reviewExpense;
+  final FinanceBindings? finance;
+  final DateTime Function()? now;
   final TaskRepository repository;
   final TaskQuery query;
   @override
   State<_AssistantRoute> createState() => _AssistantRouteState();
 }
 
-class _AssistantRouteState extends State<_AssistantRoute> {
-  late final AssistantController _controller;
+/// Cho phép đổi nguồn trả lời mà không tạo lại controller và mất tin nhắn.
+class _SwitchableAssistant implements AssistantService {
+  _SwitchableAssistant(this.delegate);
+  AssistantService delegate;
+  @override
+  Stream<AssistantEvent> reply(AssistantRequest request) =>
+      delegate.reply(request);
+}
+
+class _AssistantRouteState extends State<_AssistantRoute>
+    with WidgetsBindingObserver {
+  static const _recheckDelay = Duration(seconds: 15);
+  AssistantController? _controller;
+  _SwitchableAssistant? _service;
+  bool _useRemote = false;
+  String? _providerName;
+  bool _statusKnown = false;
+  bool _checking = false;
+  Timer? _recheck;
+
   @override
   void initState() {
     super.initState();
-    _controller = AssistantController(
-      service: FakeAssistantService(
-        tasks: RepositoryTaskReader(repository: widget.repository),
-      ),
-      query: widget.query,
-    );
+    final remote = widget.assistant;
+    _configure(null);
+    if (remote == null) {
+      _statusKnown = true;
+    } else {
+      WidgetsBinding.instance.addObserver(this);
+      unawaited(_connect(remote));
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final remote = widget.assistant;
+    if (state == AppLifecycleState.resumed && !_statusKnown && remote != null) {
+      unawaited(_connect(remote));
+    }
+  }
+
+  Future<void> _connect(RemoteAssistantService remote) async {
+    if (_checking || _statusKnown) return;
+    _checking = true;
+    _recheck?.cancel();
+    String? provider;
+    var known = false;
+    try {
+      provider = await remote.provider();
+      known = true;
+    } catch (_) {
+      // Chưa biết backend có AI ngoài hay không, vẫn dùng AI riêng, thử lại sau.
+    } finally {
+      _checking = false;
+    }
+    if (!mounted) return;
+    setState(() {
+      _statusKnown = known;
+      _providerName = provider;
+    });
+    if (!known) {
+      _recheck = Timer(_recheckDelay, () => unawaited(_connect(remote)));
+    }
+  }
+
+  FinAiAssistant _local() => FinAiAssistant(
+    tasks: RepositoryTaskReader(repository: widget.repository),
+    finance: widget.finance?.dataReader,
+    jars: widget.finance?.jars,
+    writer: widget.finance?.expenseWriter,
+    editor: widget.finance?.editor,
+    createTask: widget.repository.create,
+    now: widget.now ?? DateTime.now,
+  );
+
+  /// AI riêng là mặc định. AI ngoài chỉ chạy khi người dùng tự chọn trong menu.
+  void _switch() => setState(() {
+    _useRemote = !_useRemote;
+    _configure(_useRemote ? widget.assistant : null);
+  });
+
+  void _configure(AssistantService? remote) {
+    final next = remote ?? _local();
+    final service = _service;
+    if (service != null) {
+      service.delegate = next;
+      return;
+    }
+    _service = _SwitchableAssistant(next);
+    _controller = AssistantController(service: _service!, query: widget.query);
   }
 
   @override
   void didUpdateWidget(covariant _AssistantRoute oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _controller.updateQuery(widget.query);
+    _controller?.updateQuery(widget.query);
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _recheck?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    _controller?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => AssistantPage(controller: _controller);
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return AssistantPage(
+      controller: controller,
+      simulated: false,
+      modeLabel: _useRemote
+          ? '$_providerName qua FinAI'
+          : 'AI của FinAI, chạy trên máy',
+      switchLabel: _useRemote ? 'Dùng AI của FinAI' : 'Dùng $_providerName',
+      onSwitch: _providerName == null ? null : _switch,
+      voiceEnabled: widget.recognizeSpeech != null,
+      recognizeSpeech: widget.recognizeSpeech,
+      scanImage: widget.scanImage,
+      reviewExpense: widget.reviewExpense,
+    );
+  }
 }

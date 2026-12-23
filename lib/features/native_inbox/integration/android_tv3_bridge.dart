@@ -2,11 +2,13 @@ import 'package:flutter/services.dart';
 
 import '../../../core/types/app_failure.dart';
 import '../../../core/types/result.dart';
+import '../../profile/domain/notification_settings.dart';
 import '../../tasks/domain/ports/task_reminder_port.dart';
 import '../domain/native_event.dart';
 import '../domain/native_inbox_port.dart';
 
-class AndroidTV3Bridge implements NativeInboxPort, TaskReminderPort {
+class AndroidTV3Bridge
+    implements NativeInboxPort, TaskReminderPort, NotificationSettings {
   const AndroidTV3Bridge();
   static const method = MethodChannel('finai/tv3/native');
   static const events = EventChannel('finai/tv3/incoming');
@@ -42,6 +44,9 @@ class AndroidTV3Bridge implements NativeInboxPort, TaskReminderPort {
     }
   }
 
+  Future<String?> recognizeSpeech() =>
+      method.invokeMethod<String>('recognizeSpeech');
+
   @override
   Future<Result<bool>> isAccessGranted() =>
       _call('isAccessGranted', null, (v) => v as bool);
@@ -70,6 +75,29 @@ class AndroidTV3Bridge implements NativeInboxPort, TaskReminderPort {
   @override
   Future<Result<bool>> requestNotifications() =>
       _call('requestNotifications', null, (v) => v as bool);
+  @override
+  Future<Result<void>> openNotificationSettings() =>
+      _call<void>('openNotificationSettings', null, (_) {});
+
+  /// Mỗi quyền chỉ tự hỏi một lần cho mỗi lần cài app.
+  Future<bool> _firstAsk(String permission) async {
+    final first = await _call('isFirstOpen', {
+      'permission': permission,
+    }, (v) => v as bool);
+    return first is Success<bool> && first.value;
+  }
+
+  Future<void> requestNotificationsOnFirstOpen() async {
+    if (await _firstAsk('notifications')) await requestNotifications();
+  }
+
+  /// Quyền đọc thông báo không có hộp hỏi của Android, app phải tự giới thiệu.
+  Future<bool> shouldIntroduceAccess() async {
+    final access = await isAccessGranted();
+    if (access is! Success<bool> || access.value) return false;
+    return _firstAsk('access');
+  }
+
   @override
   Future<Result<bool>> canScheduleExact() =>
       _call('canScheduleExact', null, (v) => v as bool);

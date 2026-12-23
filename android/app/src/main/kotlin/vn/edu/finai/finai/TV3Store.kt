@@ -9,13 +9,75 @@ import java.util.UUID
 
 data class TV3Reminder(val id: String, val title: String, val at: Long, val token: String, val fired: Boolean, val taskStartAt: Long? = null)
 
-class TV3Store(context: Context) : SQLiteOpenHelper(context.applicationContext, "finai_tv3_native.db", null, 2) {
+class TV3Store(context: Context) :
+    SQLiteOpenHelper(context.applicationContext, "finai_tv3_native.db", null, 3),
+    java.io.Closeable {
+    // Older Android versions do not declare SQLiteOpenHelper as AutoCloseable.
     override fun onCreate(db: SQLiteDatabase) {
+        createDrafts(db)
         db.execSQL("CREATE TABLE inbox(id TEXT PRIMARY KEY, source_key TEXT UNIQUE NOT NULL, payload TEXT NOT NULL, kind TEXT NOT NULL, created_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE seen(source_key TEXT PRIMARY KEY, created_at INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE reminders(task_id TEXT PRIMARY KEY, title TEXT NOT NULL, trigger_at INTEGER NOT NULL, token TEXT NOT NULL, fired INTEGER NOT NULL DEFAULT 0, task_start_at INTEGER)")
     }
-    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) { if (oldVersion < 2) db.execSQL("ALTER TABLE reminders ADD COLUMN task_start_at INTEGER") }
+    override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
+        if (oldVersion < 2) db.execSQL("ALTER TABLE reminders ADD COLUMN task_start_at INTEGER")
+        if (oldVersion < 3) createDrafts(db)
+    }
+
+    private fun createDrafts(db: SQLiteDatabase) {
+        db.execSQL("CREATE TABLE bank_drafts(source_key TEXT PRIMARY KEY, state TEXT NOT NULL, payload TEXT NOT NULL)")
+    }
+
+    fun stageDraft(draft: Map<String, Any?>) {
+        val key = draft["key"] as? String ?: throw IllegalArgumentException()
+        require(key.length in 1..100 && draft["state"] == "draft")
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            val exists = db.rawQuery("SELECT 1 FROM bank_drafts WHERE source_key = ?", arrayOf(key))
+                .use { it.moveToFirst() }
+            if (!exists) db.insertOrThrow("bank_drafts", null, ContentValues().apply {
+                put("source_key", key)
+                put("state", "draft")
+                put("payload", JSONObject(draft).toString())
+            })
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+    }
+
+    fun listDrafts(): List<Map<String, Any?>> {
+        val rows = mutableListOf<Map<String, Any?>>()
+        readableDatabase.rawQuery("SELECT payload FROM bank_drafts WHERE state IN ('draft','saving') ORDER BY rowid DESC", null).use {
+            while (it.moveToNext()) rows.add(decode(JSONObject(it.getString(0))))
+        }
+        return rows
+    }
+
+    /** Số khoản chưa ghi sổ: bản nháp, cộng thông báo app chưa kịp mở để đọc. */
+    fun waitingCount(): Int {
+        val drafts = listDrafts().size
+        val unread = pending().count { event ->
+            val data = event["data"] as? Map<*, *>
+            event["kind"] == "bankNotification" && data != null && WidgetMood.direction(
+                data["title"] as? String ?: "", data["text"] as? String ?: "") != null
+        }
+        return drafts + unread
+    }
+
+    fun changeDraft(draft: Map<String, Any?>, expected: String) {
+        val key = draft["key"] as? String ?: throw IllegalArgumentException()
+        val state = draft["state"] as? String ?: throw IllegalArgumentException()
+        require((expected == "draft" && state in setOf("draft", "saving", "skipped", "saved")) ||
+            (expected == "saving" && state in setOf("draft", "saved")))
+        val values = ContentValues().apply {
+            put("state", state)
+            put("payload", JSONObject(draft).toString())
+        }
+        if (writableDatabase.update("bank_drafts", values, "source_key = ? AND state = ?",
+                arrayOf(key, expected)) != 1) {
+            throw java.io.IOException("Draft state changed")
+        }
+    }
 
     fun append(source: String, kind: String, data: Map<String, Any?>): Map<String, Any?>? {
         val db = writableDatabase
@@ -37,9 +99,10 @@ class TV3Store(context: Context) : SQLiteOpenHelper(context.applicationContext, 
         } finally { db.endTransaction() }
         return event
     }
+    /** Thông báo mới xếp trước, nếu không 200 mục cũ chưa đọc được sẽ chặn mục mới. */
     fun pending(): List<Map<String, Any?>> {
         val result = mutableListOf<Map<String, Any?>>()
-        readableDatabase.rawQuery("SELECT payload FROM inbox ORDER BY (kind = 'taskOpen') DESC, created_at, id LIMIT 200", null).use {
+        readableDatabase.rawQuery("SELECT payload FROM inbox ORDER BY CASE WHEN kind IN ('taskOpen','cashOpen','tasksOpen','pendingOpen') THEN 0 WHEN kind = 'bankNotification' THEN 1 ELSE 2 END, CASE WHEN kind IN ('taskOpen','cashOpen','tasksOpen','pendingOpen') THEN created_at ELSE -created_at END, id LIMIT 200", null).use {
             while (it.moveToNext()) result.add(decode(JSONObject(it.getString(0))))
         }
         return result
@@ -86,10 +149,12 @@ class TV3Store(context: Context) : SQLiteOpenHelper(context.applicationContext, 
 object TV3Events {
     var sink: io.flutter.plugin.common.EventChannel.EventSink? = null
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
-    fun append(context: Context, source: String, kind: String, data: Map<String, Any?>) {
+    /** false khi sự kiện này đã nhận trước đó. */
+    fun append(context: Context, source: String, kind: String, data: Map<String, Any?>): Boolean {
         TV3Store(context).use { store ->
-            val event = store.append(source, kind, data) ?: return
+            val event = store.append(source, kind, data) ?: return false
             main.post { sink?.success(event) }
         }
+        return true
     }
 }

@@ -23,12 +23,14 @@ class AssistantRequest {
     required String text,
     required this.query,
     this.scenario = AssistantScenario.success,
+    this.history = const [],
   }) : text = text.trim() {
     if (this.text.isEmpty) throw ArgumentError('Tin nhắn không được rỗng.');
   }
   final String text;
   final TaskQuery query;
   final AssistantScenario scenario;
+  final List<ChatMessage> history;
 }
 
 sealed class AssistantEvent {
@@ -47,6 +49,14 @@ class AssistantDone extends AssistantEvent {
 class AssistantError extends AssistantEvent {
   const AssistantError(this.failure);
   final AppFailure failure;
+}
+
+/// Việc cần người dùng bấm xác nhận. [run] trả câu báo kết quả; bấm lại sau
+/// lỗi dùng đúng nội dung và khóa cũ nên không ghi hai lần.
+class AssistantAction extends AssistantEvent {
+  const AssistantAction({required this.label, required this.run});
+  final String label;
+  final Future<String> Function() run;
 }
 
 abstract interface class AssistantService {

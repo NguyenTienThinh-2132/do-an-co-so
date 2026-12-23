@@ -7,5 +7,6 @@ import { TasksService } from './tasks.service.js';
   imports: [PrismaModule],
   controllers: [TasksController],
   providers: [TasksService],
+  exports: [TasksService],
 })
 export class TasksModule {}

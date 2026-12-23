@@ -33,7 +33,7 @@ class NativeInboxConsumer extends ChangeNotifier {
     if (_disposed) return;
     _failure = const AppFailure(
       code: AppFailureCode.unavailable,
-      message: 'Chưa xử lý được Native Inbox. Sự kiện vẫn được giữ để thử lại.',
+      message: 'Chưa xử lý được thông báo ngân hàng. Sự kiện vẫn được giữ để thử lại.',
     );
     notifyListeners();
   }

@@ -1,4 +1,4 @@
-import { Delete, HttpCode, Patch, Put, Query } from '@nestjs/common';
+import { Delete, Headers, HttpCode, Patch, Put, Query } from '@nestjs/common';
 import { ListTasksQueryDto } from './dto/list-tasks-query.dto.js';
 import { SetTaskStatusDto } from './dto/set-task-status.dto.js';
 import {
@@ -23,8 +23,11 @@ export class TasksController {
   constructor(@Inject(TasksService) private readonly tasks: TasksService) {}
 
   @Post()
-  create(@Body(new CreateTaskValidationPipe()) dto: CreateTaskDto) {
-    return this.tasks.create(dto);
+  create(
+    @Body(new CreateTaskValidationPipe()) dto: CreateTaskDto,
+    @Headers('idempotency-key') requestKey?: string,
+  ) {
+    return this.tasks.create(dto, requestKey);
   }
 
   @Get(':taskId')

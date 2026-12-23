@@ -1,0 +1,397 @@
+[
+ {
+  "text": "giờ tao còn mấy đồng",
+  "label": "so_du",
+  "p": 0.613
+ },
+ {
+  "text": "check số dư cái coi",
+  "label": "so_du",
+  "p": 0.853
+ },
+ {
+  "text": "tai khoan con bn",
+  "label": "so_du",
+  "p": 0.946
+ },
+ {
+  "text": "cho hỏi trong thẻ mình còn nhiêu",
+  "label": "so_du",
+  "p": 0.699
+ },
+ {
+  "text": "túi tiền dạo này ra sao",
+  "label": "so_du",
+  "p": 0.357
+ },
+ {
+  "text": "con tien khong vay",
+  "label": "so_du",
+  "p": 0.786
+ },
+ {
+  "text": "tổng tài sản của mình giờ là mấy",
+  "label": "so_du",
+  "p": 0.514
+ },
+ {
+  "text": "so du hien tai",
+  "label": "so_du",
+  "p": 0.989
+ },
+ {
+  "text": "nay xài gì dữ vậy",
+  "label": "chi_tieu",
+  "p": 0.817
+ },
+ {
+  "text": "hom qua tieu het bn",
+  "label": "chi_tieu",
+  "p": 0.986
+ },
+ {
+  "text": "tuần rồi mình xài nhiêu tiền",
+  "label": "chi_tieu",
+  "p": 0.884
+ },
+ {
+  "text": "tháng này tốn cho ăn uống mấy triệu rồi",
+  "label": "chi_tieu",
+  "p": 0.603
+ },
+ {
+  "text": "xem lại mấy khoản mình đã tiêu",
+  "label": "chi_tieu",
+  "p": 0.482
+ },
+ {
+  "text": "tien an thang nay bao nhieu",
+  "label": "chi_tieu",
+  "p": 0.826
+ },
+ {
+  "text": "hôm nay chi mấy đồng rồi nhỉ",
+  "label": "chi_tieu",
+  "p": 0.566
+ },
+ {
+  "text": "mình vung tay vào khoản nào nhất",
+  "label": "chi_tieu",
+  "p": 0.336
+ },
+ {
+  "text": "3 ngày qua xài hết nhiêu",
+  "label": "chi_tieu",
+  "p": 0.937
+ },
+ {
+  "text": "thang truoc mua sam het nhieu khong",
+  "label": "chi_tieu",
+  "p": 0.85
+ },
+ {
+  "text": "tháng này kiếm được mấy đồng",
+  "label": "thu_nhap",
+  "p": 0.668
+ },
+ {
+  "text": "luong ve chua ta",
+  "label": "thu_nhap",
+  "p": 0.704
+ },
+ {
+  "text": "có khoản nào cộng vào hôm nay không",
+  "label": "thu_nhap",
+  "p": 0.514
+ },
+ {
+  "text": "tong thu thang truoc",
+  "label": "thu_nhap",
+  "p": 0.944
+ },
+ {
+  "text": "tuần này nhận được bao nhiêu tiền",
+  "label": "thu_nhap",
+  "p": 0.821
+ },
+ {
+  "text": "xem tiền vào gần đây",
+  "label": "thu_nhap",
+  "p": 0.932
+ },
+ {
+  "text": "hu an uong con nhieu ko",
+  "label": "hu",
+  "p": 0.727
+ },
+ {
+  "text": "cái hũ học tập còn được bao nhiêu",
+  "label": "hu",
+  "p": 0.878
+ },
+ {
+  "text": "mấy hũ của mình sao rồi",
+  "label": "hu",
+  "p": 0.71
+ },
+ {
+  "text": "để dành được nhiêu rồi",
+  "label": "hu",
+  "p": 0.189
+ },
+ {
+  "text": "hũ giải trí cạn chưa",
+  "label": "hu",
+  "p": 0.524
+ },
+ {
+  "text": "coi giùm hũ tiết kiệm dài hạn",
+  "label": "hu",
+  "p": 0.928
+ },
+ {
+  "text": "mai có gì phải làm hông",
+  "label": "xem_viec",
+  "p": 0.941
+ },
+ {
+  "text": "hôm nay lịch ra sao",
+  "label": "xem_viec",
+  "p": 0.939
+ },
+ {
+  "text": "cv tuan nay",
+  "label": "xem_viec",
+  "p": 0.813
+ },
+ {
+  "text": "chiều nay tao rảnh không",
+  "label": "xem_viec",
+  "p": 0.319
+ },
+ {
+  "text": "còn việc nào gấp không",
+  "label": "xem_viec",
+  "p": 0.752
+ },
+ {
+  "text": "cho coi lịch ngày mốt",
+  "label": "xem_viec",
+  "p": 0.554
+ },
+ {
+  "text": "sáng mai mấy giờ có hẹn",
+  "label": "xem_viec",
+  "p": 0.438
+ },
+ {
+  "text": "nay làm được nhiêu việc rồi",
+  "label": "tien_do",
+  "p": 0.841
+ },
+ {
+  "text": "tien do sao roi",
+  "label": "tien_do",
+  "p": 0.662
+ },
+ {
+  "text": "mình còn sót mấy việc",
+  "label": "tien_do",
+  "p": 0.781
+ },
+ {
+  "text": "tuần này hoàn thành được bao nhiêu phần trăm",
+  "label": "tien_do",
+  "p": 0.707
+ },
+ {
+  "text": "làm hết việc chưa ta",
+  "label": "tien_do",
+  "p": 0.632
+ },
+ {
+  "text": "bánh tráng trộn 20k",
+  "label": "ghi_chi",
+  "p": 0.544
+ },
+ {
+  "text": "tra sua 45k",
+  "label": "ghi_chi",
+  "p": 0.882
+ },
+ {
+  "text": "mới đổ xăng hết 70 nghìn",
+  "label": "ghi_chi",
+  "p": 0.942
+ },
+ {
+  "text": "ghi giùm tao cơm tấm 35.000",
+  "label": "ghi_chi",
+  "p": 0.857
+ },
+ {
+  "text": "hôm qua coi phim 95k",
+  "label": "ghi_chi",
+  "p": 0.727
+ },
+ {
+  "text": "đóng tiền trọ 2tr5",
+  "label": "ghi_chi",
+  "p": 0.872
+ },
+ {
+  "text": "an lau voi ban 250k",
+  "label": "ghi_chi",
+  "p": 0.762
+ },
+ {
+  "text": "shopee 189.000",
+  "label": "ghi_chi",
+  "p": 0.806
+ },
+ {
+  "text": "vừa quẹt 1 triệu mua giày",
+  "label": "ghi_chi",
+  "p": 0.928
+ },
+ {
+  "text": "cắt tóc 80 ngàn",
+  "label": "ghi_chi",
+  "p": 0.855
+ },
+ {
+  "text": "tiền lương về 7 triệu 5",
+  "label": "ghi_thu",
+  "p": 0.875
+ },
+ {
+  "text": "ba gửi 2 triệu",
+  "label": "ghi_thu",
+  "p": 0.519
+ },
+ {
+  "text": "mới bán cái bàn được 300k",
+  "label": "ghi_thu",
+  "p": 0.805
+ },
+ {
+  "text": "duoc thuong tet 5tr",
+  "label": "ghi_thu",
+  "p": 0.944
+ },
+ {
+  "text": "bạn trả nợ 150k",
+  "label": "ghi_thu",
+  "p": 0.49
+ },
+ {
+  "text": "thêm thu nhập dạy kèm 800k",
+  "label": "ghi_thu",
+  "p": 0.824
+ },
+ {
+  "text": "mai 7h nhắc dậy đi học",
+  "label": "tao_viec",
+  "p": 0.986
+ },
+ {
+  "text": "nhac minh 9h toi nop bai",
+  "label": "tao_viec",
+  "p": 0.993
+ },
+ {
+  "text": "thêm lịch họp nhóm thứ tư 14h",
+  "label": "tao_viec",
+  "p": 0.986
+ },
+ {
+  "text": "tối nay 8 giờ phải gọi khách hàng",
+  "label": "tao_viec",
+  "p": 0.763
+ },
+ {
+  "text": "đặt nhắc uống thuốc lúc 21h",
+  "label": "tao_viec",
+  "p": 0.953
+ },
+ {
+  "text": "tạo việc làm slide ngày mai",
+  "label": "tao_viec",
+  "p": 0.677
+ },
+ {
+  "text": "hẹn cà phê với Lan chủ nhật 3h chiều",
+  "label": "tao_viec",
+  "p": 0.649
+ },
+ {
+  "text": "chào buổi sáng",
+  "label": "chao",
+  "p": 0.674
+ },
+ {
+  "text": "hế lô",
+  "label": "chao",
+  "p": 0.945
+ },
+ {
+  "text": "cam on nhieu nha",
+  "label": "chao",
+  "p": 0.894
+ },
+ {
+  "text": "mày làm được những gì",
+  "label": "chao",
+  "p": 0.721
+ },
+ {
+  "text": "bạn tên là gì vậy",
+  "label": "chao",
+  "p": 0.666
+ },
+ {
+  "text": "mai sài gòn có mưa không",
+  "label": "ngoai_pham_vi",
+  "p": 0.834
+ },
+ {
+  "text": "kể chuyện ma đi",
+  "label": "ngoai_pham_vi",
+  "p": 0.851
+ },
+ {
+  "text": "mua bitcoin giờ được không",
+  "label": "ngoai_pham_vi",
+  "p": 0.748
+ },
+ {
+  "text": "viết giùm bài luận tiếng anh",
+  "label": "ngoai_pham_vi",
+  "p": 0.922
+ },
+ {
+  "text": "tối nay việt nam đá với ai",
+  "label": "ngoai_pham_vi",
+  "p": 0.669
+ },
+ {
+  "text": "chuyển 200k cho Hùng",
+  "label": "ngoai_pham_vi",
+  "p": 0.558
+ },
+ {
+  "text": "gia vang hom nay",
+  "label": "ngoai_pham_vi",
+  "p": 0.931
+ },
+ {
+  "text": "nấu cá kho sao cho ngon",
+  "label": "ngoai_pham_vi",
+  "p": 0.75
+ },
+ {
+  "text": "bật nhạc sơn tùng",
+  "label": "ngoai_pham_vi",
+  "p": 0.747
+ }
+]

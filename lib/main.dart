@@ -5,8 +5,10 @@ import 'package:http/http.dart' as http;
 
 import 'app/integration/finance_bindings.dart';
 import 'dev/main_tasks_day_demo.dart';
+import 'features/assistant/data/remote_assistant_service.dart';
 import 'features/finance/data/fallback_finance_repository.dart';
 import 'features/finance/data/remote_finance_repository.dart';
+import 'features/receipts/data/receipt_scanner.dart';
 
 void main() => runApp(const FinAiApp());
 
@@ -19,7 +21,9 @@ class FinAiApp extends StatefulWidget {
 class _FinAiAppState extends State<FinAiApp> with WidgetsBindingObserver {
   late final http.Client _client;
   late final RemoteFinanceRepository _remote;
+  late final RemoteAssistantService _assistant;
   late final FallbackFinanceRepository _finance;
+  late final AndroidReceiptScanner? _receiptScanner;
   @override
   void initState() {
     super.initState();
@@ -28,11 +32,13 @@ class _FinAiAppState extends State<FinAiApp> with WidgetsBindingObserver {
       'TASKS_API_BASE_URL',
       defaultValue: 'http://127.0.0.1:3000',
     );
-    _remote = RemoteFinanceRepository(
-      client: _client,
-      baseUrl: Uri.parse(url),
-    );
+    final baseUrl = Uri.parse(url);
+    _remote = RemoteFinanceRepository(client: _client, baseUrl: baseUrl);
+    _assistant = RemoteAssistantService(client: _client, baseUrl: baseUrl);
     _finance = FallbackFinanceRepository(remote: _remote);
+    _receiptScanner = AndroidReceiptScanner.supported
+        ? AndroidReceiptScanner()
+        : null;
     WidgetsBinding.instance.addObserver(this);
   }
 
@@ -51,10 +57,17 @@ class _FinAiAppState extends State<FinAiApp> with WidgetsBindingObserver {
 
   @override
   Widget build(BuildContext context) => TasksDemoApp(
+    assistant: _assistant,
+    scanImage: _receiptScanner?.scan,
     finance: FinanceBindings(
       dashboardReader: _finance,
+      authoritativeReader: _remote,
+      planning: _remote,
       expenseWriter: _finance,
       jars: _finance,
+      receiptScanner: _receiptScanner,
+      reconciler: _remote,
+      editor: _remote,
     ),
   );
 }

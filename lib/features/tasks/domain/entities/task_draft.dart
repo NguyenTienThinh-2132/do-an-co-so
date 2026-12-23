@@ -12,6 +12,7 @@ class TaskDraft {
     required DateTime startAt,
     required DateTime endAt,
     TaskPriority priority = TaskPriority.medium,
+    String? requestId,
   }) {
     final trimmedTitle = title.trim();
     if (trimmedTitle.isEmpty) {
@@ -36,6 +37,7 @@ class TaskDraft {
       startAt: startAt.toUtc(),
       endAt: endAt.toUtc(),
       priority: priority,
+      requestId: requestId,
     );
   }
 
@@ -46,6 +48,7 @@ class TaskDraft {
     required this.startAt,
     required this.endAt,
     required this.priority,
+    this.requestId,
   });
 
   final String title;
@@ -54,4 +57,18 @@ class TaskDraft {
   final DateTime startAt;
   final DateTime endAt;
   final TaskPriority priority;
+
+  /// Khóa chống trùng khi tạo mới. Gửi lại cùng khóa sau khi mất phản hồi
+  /// trả về công việc đã lưu. Không dùng khi sửa.
+  final String? requestId;
+
+  TaskDraft withRequestId(String? value) => TaskDraft._(
+    title: title,
+    description: description,
+    categoryId: categoryId,
+    startAt: startAt,
+    endAt: endAt,
+    priority: priority,
+    requestId: value,
+  );
 }

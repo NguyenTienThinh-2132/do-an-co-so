@@ -6,5 +6,6 @@ import { FinanceController } from './finance.controller.js';
   imports: [PrismaModule],
   providers: [FinanceService],
   controllers: [FinanceController],
+  exports: [FinanceService],
 })
 export class FinanceModule {}

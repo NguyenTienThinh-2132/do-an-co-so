@@ -1,0 +1,109 @@
+# Mỗi dòng: ý định | câu. {a/b/c} là các cách nói thay thế. Thêm câu của nhóm vào đây rồi chạy lại huan_luyen.py.
+so_du | {tao/mình/tôi/em} còn {bao nhiêu/nhiêu} tiền
+so_du | {tao/mình/tôi} còn {bao nhiêu/nhiêu} trong {tài khoản/ví}
+so_du | số dư {hiện tại/bây giờ/hôm nay/của tao/còn nhiêu}
+so_du | {xem/kiểm tra/coi/cho xem} số dư
+so_du | trong {ví/tài khoản/túi} còn {gì/nhiêu tiền/đồng nào} không
+so_du | {còn tiền không/hết tiền chưa/còn đồng nào không}
+so_du | tổng tiền {hiện có/đang có/còn lại} {là bao nhiêu/nhiêu}
+so_du | {tao/mình} {đang có/hiện có} bao nhiêu tiền
+so_du | ví {sao rồi/còn sống không/tình hình sao}
+so_du | tiền còn lại {bao nhiêu/nhiêu vậy}
+so_du | {tao/mình} có {giàu/nghèo} không
+so_du | tài khoản {còn bao nhiêu/tình hình sao/giờ sao rồi}
+so_du | số dư
+chi_tieu | {hôm nay/nay/hôm qua/tuần này/tháng này/tháng trước} {tao/mình/tôi} {tiêu/xài/chi} {bao nhiêu/hết bao nhiêu/nhiêu rồi}
+chi_tieu | {hôm nay/tuần này/tháng này} {xài/tiêu} {nhiều không/quá tay chưa/có nhiều không}
+chi_tieu | {tổng chi/chi tiêu/tiền đã chi} {hôm nay/hôm qua/tuần này/tháng này/tháng trước}
+chi_tieu | {tháng này/tuần này/hôm qua} {ăn uống/mua sắm/đi lại/tiền nhà/học hành} hết {bao nhiêu/nhiêu}
+chi_tieu | tiền {ăn/xăng xe/mua sắm/học/nhà} {tháng này/tuần này} {bao nhiêu/hết nhiêu rồi}
+chi_tieu | {xem/coi/liệt kê/cho xem} {khoản chi/các khoản đã chi/chi tiêu} {hôm nay/gần đây/tháng này}
+chi_tieu | {tao/mình} {tiêu/xài/đốt} tiền vào {đâu/cái gì/việc gì} {nhiều nhất/vậy}
+chi_tieu | khoản nào {tốn/tốn nhiều} nhất {tháng này/tuần này}
+chi_tieu | tiền {bay/đi} đâu hết {rồi/vậy}
+chi_tieu | {bay/bay màu} {bao nhiêu/nhiêu tiền} {hôm nay/tuần này} rồi
+chi_tieu | {tổng chi/chi tiêu}
+chi_tieu | {7 ngày qua/30 ngày qua} chi bao nhiêu
+thu_nhap | {tháng này/tuần này/hôm nay/tháng trước} {tao/mình} {thu/kiếm/nhận} được bao nhiêu
+thu_nhap | {tổng thu/thu nhập/tiền vào} {tháng này/hôm nay/tuần này/tháng trước}
+thu_nhap | {tháng này/hôm nay} có {tiền vào/khoản thu} nào không
+thu_nhap | {lương/tiền lương} {về chưa/tháng này bao nhiêu/vô chưa}
+thu_nhap | {xem/coi/liệt kê} {khoản thu/tiền vào/thu nhập} {tháng này/gần đây}
+thu_nhap | {ai chuyển tiền cho tao/có ai chuyển khoản tới} {hôm nay/không}
+thu_nhap | thu nhập {của tao/tháng này} {là bao nhiêu/sao rồi}
+hu | {hũ/các hũ} {còn bao nhiêu/còn nhiêu/sao rồi/tình hình sao}
+hu | hũ {thiết yếu/giáo dục/hưởng thụ/tiết kiệm/đầu tư/cho đi} {còn bao nhiêu/còn nhiêu tiền/còn tiền không}
+hu | {xem/kiểm tra/coi/cho xem} {hũ/các hũ/mấy cái hũ/hũ tiền}
+hu | {tiết kiệm/quỹ tiết kiệm} được {bao nhiêu/nhiêu rồi}
+hu | hũ nào {còn nhiều nhất/sắp hết/hết tiền/cạn} {rồi/vậy}
+hu | tiền trong hũ {thiết yếu/hưởng thụ/giáo dục} {còn lại bao nhiêu/nhiêu}
+hu | chia hũ {tới đâu rồi/thế nào rồi}
+xem_viec | {hôm nay/ngày mai/mai/tuần này} {tao/mình} có {việc gì/việc gì không/lịch gì/gì phải làm}
+xem_viec | {xem/coi/liệt kê/cho xem} {công việc/việc/lịch/lịch trình} {hôm nay/ngày mai/tuần này}
+xem_viec | {công việc/việc cần làm/lịch} {hôm nay/mai/tuần này}
+xem_viec | {mai/nay/tối nay/sáng mai} có {bận/rảnh/lịch/hẹn} không
+xem_viec | việc {ưu tiên cao/quan trọng/gấp} {hôm nay/tuần này/là gì}
+xem_viec | việc ưu tiên cao
+xem_viec | việc trong khoảng này
+xem_viec | {sắp tới/lát nữa/chiều nay} có {gì không/việc gì/lịch gì}
+xem_viec | có {deadline/hạn nộp} nào {sắp tới/hôm nay/tuần này} không
+tien_do | tiến độ {công việc/hôm nay/tuần này/tới đâu rồi}
+tien_do | tiến độ
+tien_do | {tao/mình} {làm xong/hoàn thành} {bao nhiêu việc/mấy việc} {rồi/hôm nay/tuần này}
+tien_do | còn {mấy/bao nhiêu} việc {chưa làm/chưa xong/dang dở}
+tien_do | {hôm nay/tuần này} {làm được/xong} mấy việc {rồi/rồi nhỉ}
+tien_do | {phần trăm/tỉ lệ} hoàn thành {công việc/tuần này}
+tien_do | công việc {xong hết chưa/tới đâu rồi}
+ghi_chi | {trà sữa/cà phê/cơm trưa/bún bò/ăn sáng/đổ xăng/gửi xe/mua sách/tiền điện} {45k/30 nghìn/50.000/25 ngàn/120k}
+ghi_chi | {mới/vừa} {ăn/uống/mua/trả} {phở/cà phê/áo/bánh mì/tiền nước} {hết/mất} {40k/200 nghìn/35.000/1 triệu}
+ghi_chi | {ghi/thêm/lưu/nhập} {khoản chi/chi tiêu/giùm} {ăn trưa/grab/tiền trọ/thuốc} {50k/2 triệu/80.000}
+ghi_chi | {hôm qua/sáng nay/trưa nay/hồi nãy} {ăn/mua/đi} {cơm/đồ/taxi} {60k/150 nghìn/1tr2}
+ghi_chi | {trả/đóng/nộp} {tiền nhà/học phí/tiền mạng/tiền điện} {3 triệu/500k/250 nghìn}
+ghi_chi | {tao/mình} {vừa/mới} {tiêu/xài/chi} {100k/20 nghìn} {cho/vào} {ăn vặt/quà/xăng}
+ghi_chi | {ghi chi/ghi lại} {30k/70 nghìn} {ăn tối/nước ngọt/mua thuốc}
+ghi_chi | {thêm khoản chi/ghi khoản chi/ghi chi tiêu/nhập khoản chi}
+ghi_chi | {mất/tốn/bay} {200k/50 nghìn} {tiền phạt/đổ xăng/ăn lẩu}
+ghi_thu | {nhận/mới nhận/vừa nhận} {lương/thưởng/tiền lì xì/học bổng} {5 triệu/500k/10tr/2.000.000}
+ghi_thu | {lương/thưởng/tiền làm thêm} về {8 triệu/3tr5/900k}
+ghi_thu | {ghi/thêm/lưu/nhập} {khoản thu/thu nhập/tiền vào} {1 triệu/300k} {bán đồ/làm thêm/mẹ cho}
+ghi_thu | {mẹ/ba/bạn/chị} {cho/gửi/trả/chuyển} {tao/mình} {200k/1 triệu/50 nghìn}
+ghi_thu | {bán/thanh lý} {đồ cũ/điện thoại/sách} được {400k/2 triệu/150 nghìn}
+ghi_thu | {thêm khoản thu/ghi khoản thu/ghi thu/nhập khoản thu}
+ghi_thu | được {thưởng/hoàn tiền/lì xì} {100k/1 triệu}
+tao_viec | nhắc {tao/mình/em} {mai/tối nay/chiều nay/ngày mai} {8h/lúc 7 giờ tối/9h30/3h chiều} {nộp báo cáo/đi học/gọi cho mẹ/họp nhóm}
+tao_viec | {tạo/thêm/ghi} {công việc/việc/lịch} {học bài/họp nhóm/đi khám/đóng tiền nhà} {ngày mai/8h tối/thứ hai/mai 9h}
+tao_viec | {đặt lịch/lên lịch/hẹn} {họp/đi khám răng/học nhóm} {mai lúc 2h chiều/thứ sáu/8h sáng mai}
+tao_viec | {nhớ nhắc/đừng quên nhắc} {tao/mình} {uống thuốc/nộp bài/đi chợ} {9h/tối nay/mai}
+tao_viec | {mai/ngày mốt/thứ bảy} {8h/10h sáng/lúc 6 giờ chiều} {tao/mình} {phải/cần} {đi học/nộp đồ án/đi làm}
+tao_viec | {tạo việc/thêm công việc/tạo công việc mới/thêm việc mới/đặt nhắc nhở}
+tao_viec | nhắc {học bài/tập thể dục/đóng học phí} {lúc 20h/8h tối/ngày mai}
+chao | {chào/hi/hello/alo/ê} {bạn/finai/mày/em}
+chao | {chào/hi/hello/alo/hey}
+chao | {cảm ơn/cám ơn/thank you/thanks} {nha/mày/bạn/nhiều}
+chao | {cảm ơn/ok cảm ơn/tks}
+chao | {mày/bạn} {là ai/tên gì/làm được gì/giúp được gì}
+chao | {giúp tao với/hướng dẫn/bạn biết làm gì/có chức năng gì}
+chao | {tạm biệt/bye/ngủ ngon/chúc ngủ ngon}
+chao | {khỏe không/đang làm gì đó/có đó không}
+ngoai_pham_vi | {thời tiết/trời} {hôm nay/ngày mai} {thế nào/có mưa không/nóng không}
+ngoai_pham_vi | {kể/đọc} {chuyện cười/truyện/một câu chuyện} {đi/cho tao nghe}
+ngoai_pham_vi | {ai là/tên} {tổng thống mỹ/ca sĩ sơn tùng/người giàu nhất thế giới}
+ngoai_pham_vi | {nên mua/có nên đầu tư} {cổ phiếu nào/bitcoin/vàng/chứng khoán} {không/bây giờ}
+ngoai_pham_vi | {giải/làm} {bài toán này/bài tập/phương trình} {giùm/cho tao}
+ngoai_pham_vi | {dịch/viết} {câu này sang tiếng anh/bài văn/đoạn code/email} {giùm/đi}
+ngoai_pham_vi | {đá banh/bóng đá} {hôm nay/tối nay} {ai thắng/mấy giờ}
+ngoai_pham_vi | {mở nhạc/bật đèn/gọi điện cho mẹ/chụp ảnh/bật bài hát}
+ngoai_pham_vi | {tao buồn quá/tao chán/yêu là gì/ý nghĩa cuộc sống}
+ngoai_pham_vi | {chuyển tiền/chuyển khoản} {cho mẹ/500k cho bạn/cho nam} {đi/giùm}
+ngoai_pham_vi | {giá vàng/giá xăng/tỷ giá đô/giá bitcoin} {hôm nay/bao nhiêu}
+ngoai_pham_vi | {công thức nấu phở/cách làm bánh/quán ăn ngon gần đây/đường đi vũng tàu}
+ngoai_pham_vi | {asdfgh/abc xyz/hahaha/lol/ủa/ờ/ừm}
+ngoai_pham_vi | {vay tiền ở đâu/mở thẻ tín dụng/lãi suất ngân hàng nào cao}
+ngoai_pham_vi | {mai/nay/tối nay/chiều nay/cuối tuần} {có mưa/có nắng/có bão/lạnh/nóng} {không/không ta/lắm không}
+ngoai_pham_vi | {dự báo thời tiết/nhiệt độ/trời mưa} {hà nội/sài gòn/đà nẵng/hôm nay/ngày mai}
+ngoai_pham_vi | {hôm nay/tối nay/mai} {có trận nào/có phim gì hay/ăn gì ngon/mặc gì đẹp}
+ngoai_pham_vi | {crush/người yêu/thầy cô} {có thích tao không/khó quá/nói gì}
+tao_viec | {tạo việc/thêm việc/tạo công việc/thêm công việc} {làm bài tập/mua đồ/dọn phòng/viết báo cáo/đi siêu thị} {ngày mai/hôm nay/mai/tuần này}
+tao_viec | {ghi nhớ/lên lịch} {nộp bài/đi thi/trả sách} {ngày mai/thứ năm/chủ nhật}
+xem_viec | {mai/nay/tối nay} {phải làm gì/có làm gì không/bận gì không}
+xem_viec | {lịch/lịch trình} {của tao/của mình} {mai/tuần này/hôm nay} {ra sao/thế nào/có gì}

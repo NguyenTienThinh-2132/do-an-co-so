@@ -30,6 +30,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Keep local QA fixtures and snapshots out of the regular app data.
+            if (System.getenv("FINAI_TV3_QA_APK") == "1") {
+                applicationIdSuffix = ".tv3qa"
+            }
+        }
         release {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

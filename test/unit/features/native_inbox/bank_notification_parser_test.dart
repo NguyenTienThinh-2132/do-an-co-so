@@ -175,6 +175,63 @@ void main() {
       expect(parser.parse(notice(s)).transactionAt, isNull);
     }
   });
+  test('lời nhắn chuyển khoản không làm mất hoặc đổi chiều giao dịch', () {
+    for (final (text, amount, direction, content) in [
+      (
+        'TK: ****\nGD: +50.000VND\nSD: 900.000VND\nND: hoan tien an trua',
+        50000,
+        BankMoneyDirection.income,
+        'hoan tien an trua',
+      ),
+      (
+        'TK ****|GD: -120.000VND|SDC: 1.500.000VND|ND: mua voucher nhan tien mat',
+        120000,
+        BankMoneyDirection.expense,
+        'mua voucher nhan tien mat',
+      ),
+      (
+        'Số tiền GD: -45,000 VND\nSố dư cuối: 1,200,000 VND\nNội dung giao dịch: tra 100.000d tien com',
+        45000,
+        BankMoneyDirection.expense,
+        'tra 100.000d tien com',
+      ),
+      (
+        'TK ****: -30.000VND. SD: 70.000VND. Hoan tien giao dich loi',
+        30000,
+        BankMoneyDirection.expense,
+        null,
+      ),
+    ]) {
+      final r = parser.parse(notice(text));
+      expect(r.status, BankNoticeStatus.parsed, reason: text);
+      expect(r.amountVnd, amount);
+      expect(r.direction, direction);
+      expect(r.description, content);
+    }
+  });
+  test('đọc được VND đứng trước số tiền', () {
+    final r = parser.parse(
+      notice('Số dư: VND 1,234,567\nca phe', title: '- VND 35,000'),
+    );
+    expect(r.status, BankNoticeStatus.parsed);
+    expect(r.amountVnd, 35000);
+    expect(r.direction, BankMoneyDirection.expense);
+    expect(r.balanceVnd, 1234567);
+    expect(
+      parser.parse(notice('+500.000 VND 12/11/2026 15:00')).amountVnd,
+      500000,
+    );
+  });
+  test('chữ tăng/giảm nằm trong từ khác không quyết định chiều tiền', () {
+    expect(
+      parser.parse(notice('500.000 VND quà tặng')).status,
+      BankNoticeStatus.unrecognized,
+    );
+    expect(
+      parser.parse(notice('Tài khoản tăng 500.000 VND')).direction,
+      BankMoneyDirection.income,
+    );
+  });
   test('payload bị cắt hoặc nguồn ngoài danh mục không được tách', () {
     expect(
       parser.parse(notice('+500 VND', truncated: true)).status,

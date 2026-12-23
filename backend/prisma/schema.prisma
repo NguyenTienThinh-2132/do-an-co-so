@@ -63,6 +63,9 @@ model FinanceBook {
   transactions   FinanceTransaction[]
   allocations    FinanceAllocation[]
   requests       FinanceRequest[]
+  monthlyBudgets FinanceMonthlyBudget[]
+  planned        FinancePlanned[]
+  transfers      FinanceJarTransfer[]
 
   @@map("finance_books")
 }
@@ -81,6 +84,12 @@ model FinanceJar {
   createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz(3)
   transactions    FinanceTransaction[]
   items           FinanceAllocationItem[]
+  locked          Boolean                 @default(false)
+  goalAmount      BigInt?                 @map("goal_amount_vnd")
+  goalDeadline    DateTime?               @map("goal_deadline") @db.Timestamptz(3)
+  planned         FinancePlanned[]
+  transfersOut    FinanceJarTransfer[]    @relation("TransferSource")
+  transfersIn     FinanceJarTransfer[]    @relation("TransferDestination")
 
   @@unique([bookId, defaultCode])
   @@index([bookId])
@@ -98,10 +107,31 @@ model FinanceTransaction {
   category   String
   occurredAt DateTime    @map("occurred_at") @db.Timestamptz(3)
   note       String?
+  plannedId  String?     @unique @map("planned_id") @db.Uuid
+  planned    FinancePlanned? @relation(fields: [plannedId], references: [id], onDelete: Restrict)
   createdAt  DateTime    @default(now()) @map("created_at") @db.Timestamptz(3)
+  sources    FinanceTransactionSource[]
 
+  @@unique([bookId, id])
   @@index([bookId, occurredAt, id])
   @@map("finance_transactions")
+}
+
+model FinanceTransactionSource {
+  bookId        String             @map("book_id") @db.Uuid
+  transactionId String             @map("transaction_id") @db.Uuid
+  transaction   FinanceTransaction @relation(fields: [bookId, transactionId], references: [bookId, id], onDelete: Restrict)
+  kind          String             @map("source_type")
+  key           String             @map("source_key")
+  documentDay   String?            @map("document_day")
+  timeKnown     Boolean            @default(false) @map("time_known")
+  invoiceHint   String?            @map("invoice_hint")
+
+  @@id([bookId, kind, key])
+  @@index([bookId, transactionId])
+  @@index([bookId, documentDay])
+  @@index([bookId, invoiceHint])
+  @@map("finance_transaction_sources")
 }
 
 model FinanceAllocation {
@@ -139,4 +169,43 @@ model FinanceRequest {
 
   @@id([bookId, key])
   @@map("finance_requests")
+}
+
+model FinanceMonthlyBudget {
+  bookId String @map("book_id") @db.Uuid
+  book FinanceBook @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  month String
+  amount BigInt @map("amount_vnd")
+  @@id([bookId, month])
+  @@map("finance_monthly_budgets")
+}
+
+model FinancePlanned {
+  id String @id @default(uuid()) @db.Uuid
+  bookId String @map("book_id") @db.Uuid
+  book FinanceBook @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  jarId String? @map("jar_id") @db.Uuid
+  jar FinanceJar? @relation(fields: [jarId], references: [id], onDelete: Restrict)
+  title String
+  amount BigInt @map("amount_vnd")
+  dueAt DateTime @map("due_at") @db.Timestamptz(3)
+  category String
+  status String @default("pending")
+  transaction FinanceTransaction?
+  @@index([bookId, dueAt])
+  @@map("finance_planned")
+}
+
+model FinanceJarTransfer {
+  id String @id @default(uuid()) @db.Uuid
+  bookId String @map("book_id") @db.Uuid
+  book FinanceBook @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  fromId String @map("from_id") @db.Uuid
+  from FinanceJar @relation("TransferSource", fields: [fromId], references: [id], onDelete: Restrict)
+  toId String @map("to_id") @db.Uuid
+  to FinanceJar @relation("TransferDestination", fields: [toId], references: [id], onDelete: Restrict)
+  amount BigInt @map("amount_vnd")
+  at DateTime @default(now()) @db.Timestamptz(3)
+  @@index([bookId, at])
+  @@map("finance_jar_transfers")
 }

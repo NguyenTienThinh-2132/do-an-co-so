@@ -485,11 +485,12 @@ class _Header extends StatelessWidget {
           tooltip: 'Trợ lý AI',
           icon: const Icon(Icons.auto_awesome, color: _purple),
         ),
-      IconButton(
-        onPressed: onInbox,
-        tooltip: 'Native Inbox',
-        icon: Icon(Icons.notifications_none),
-      ),
+      if (onInbox != null)
+        IconButton(
+          onPressed: onInbox,
+          tooltip: 'Thông báo ngân hàng',
+          icon: const Icon(Icons.notifications_none),
+        ),
     ],
   );
 }

@@ -40,3 +40,7 @@ linux/flutter/generated_plugin_registrant.*
 linux/flutter/generated_plugins.cmake
 macos/Flutter/GeneratedPluginRegistrant.swift
 macos/Flutter/ephemeral/
+
+# Logs and Kotlin build errors
+*.log
+.kotlin/

@@ -33,8 +33,11 @@ class TV3BankGate(context: Context) {
         private val otp = Regex("\\botp\\b|\\bone[ -]time\\b|mã xác (thực|nhận)|ma xac (thuc|nhan)|verification code|authentication code", RegexOption.IGNORE_CASE)
         private val ads = Regex("ưu đãi|uu dai|khuyến mãi|khuyen mai|hoàn tiền|hoan tien|cashback|voucher|lãi suất|lai suat|mở thẻ|mo the", RegexOption.IGNORE_CASE)
         fun shouldIgnore(title: String, text: String): Boolean {
-            val content = "$title\n$text"
-            return otp.containsMatchIn(content) || ads.containsMatchIn(content)
+            // OTP xét toàn bộ. Quảng cáo chỉ xét phần ngân hàng viết: lời nhắn chuyển khoản
+            // có chữ "hoàn tiền", "voucher" vẫn là giao dịch thật.
+            if (otp.containsMatchIn("$title\n$text")) return true
+            val head = BankText.head(title, text)
+            return ads.containsMatchIn(head) && !BankText.isBalanceChange(head)
         }
     }
 }

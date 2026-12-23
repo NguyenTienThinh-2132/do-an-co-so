@@ -7,79 +7,138 @@ import '../../tasks/domain/ports/task_dto.dart';
 import '../../tasks/domain/entities/task_priority.dart';
 import '../../tasks/domain/entities/task_status.dart';
 import '../domain/assistant_models.dart';
+import '../../../core/utils/money_format.dart';
+import '../../dashboard/domain/dashboard_repository.dart';
+import '../../finance/domain/expense_totals.dart';
 
 /// Mẫu chỉ đọc qua public port, không gọi LLM, không ghi dữ liệu.
 class FakeAssistantService implements AssistantService {
   FakeAssistantService({
     required this.tasks,
+    this.finance,
+    this.now = DateTime.now,
     this.delay = const Duration(milliseconds: 350),
     this.slowDelay = const Duration(seconds: 3),
   });
   final TaskReader tasks;
+  final DashboardReader? finance;
+  final DateTime Function() now;
   final Duration delay;
   final Duration slowDelay;
 
   @override
-  Stream<AssistantEvent> reply(AssistantRequest request) =>
-      Stream.multi((sink) {
-        var active = true;
-        final timer = Timer(
-          request.scenario == AssistantScenario.slow ? slowDelay : delay,
-          () async {
-            if (!active) return;
-            if (request.scenario == AssistantScenario.error) {
-              sink.add(
-                const AssistantError(
-                  AppFailure(
-                    code: AppFailureCode.unavailable,
-                    message: 'Kịch bản lỗi mô phỏng. Bạn có thể thử lại.',
-                  ),
-                ),
-              );
+  Stream<AssistantEvent> reply(AssistantRequest request) => Stream.multi((
+    sink,
+  ) {
+    var active = true;
+    final timer = Timer(
+      request.scenario == AssistantScenario.slow ? slowDelay : delay,
+      () async {
+        if (!active) return;
+        if (request.scenario == AssistantScenario.error) {
+          sink.add(
+            const AssistantError(
+              AppFailure(
+                code: AppFailureCode.unavailable,
+                message: 'Kịch bản lỗi mô phỏng. Bạn có thể thử lại.',
+              ),
+            ),
+          );
+          sink.close();
+          return;
+        }
+        final question = request.text.toLowerCase();
+        final financial = [
+          'chi tiêu',
+          'tổng chi',
+          'số dư',
+          'khoản chi',
+        ].any(question.contains);
+        try {
+          if (financial) {
+            final answer = await _financeAnswer(request, question);
+            if (active) {
+              sink.add(AssistantText(answer));
+              sink.add(const AssistantDone());
               sink.close();
-              return;
             }
-            try {
-              final result = await tasks.getTasks(request.query);
-              if (!active) return;
-              switch (result) {
-                case Failure<List<TaskDto>>(:final failure):
-                  sink.add(AssistantError(failure));
-                case Success<List<TaskDto>>(:final value):
-                  sink.add(AssistantText(_answer(request, value)));
-                  sink.add(const AssistantDone());
-              }
-            } catch (_) {
-              if (active) {
-                sink.add(
-                  const AssistantError(
-                    AppFailure(
-                      code: AppFailureCode.unavailable,
-                      message: 'Chưa đọc được công việc.',
-                    ),
-                  ),
-                );
-              }
-            }
-            if (active) sink.close();
-          },
-        );
-        sink.onCancel = () {
-          active = false;
-          timer.cancel();
-        };
-      });
+            return;
+          }
+          final result = await tasks.getTasks(request.query);
+          if (!active) return;
+          switch (result) {
+            case Failure<List<TaskDto>>(:final failure):
+              sink.add(AssistantError(failure));
+            case Success<List<TaskDto>>(:final value):
+              sink.add(AssistantText(_answer(request, value)));
+              sink.add(const AssistantDone());
+          }
+        } catch (_) {
+          if (active) {
+            sink.add(
+              AssistantError(
+                AppFailure(
+                  code: AppFailureCode.unavailable,
+                  message: financial
+                      ? 'Chưa tải được dữ liệu tài chính. Bạn có thể thử lại.'
+                      : 'Chưa đọc được công việc.',
+                ),
+              ),
+            );
+          }
+        }
+        if (active) sink.close();
+      },
+    );
+    sink.onCancel = () {
+      active = false;
+      timer.cancel();
+    };
+  });
+
+  Future<String> _financeAnswer(
+    AssistantRequest request,
+    String question,
+  ) async {
+    final reader = finance;
+    if (reader == null) return 'Chưa kết nối nguồn dữ liệu tài chính.';
+    final today = now().toLocal();
+    final explicitToday = question.contains('hôm nay');
+    final start = explicitToday
+        ? DateTime(today.year, today.month, today.day)
+        : request.query.start.toLocal();
+    final end = explicitToday
+        ? DateTime(today.year, today.month, today.day + 1)
+        : request.query.end.toLocal();
+    var month = DateTime(start.year, start.month);
+    if (question.contains('số dư')) {
+      final overview = await reader.watchOverview(month).first;
+      if (overview.isDemo) throw StateError('Demo');
+      return 'Số dư hiện tại là ${formatVnd(overview.balance)}.';
+    }
+    var total = 0;
+    while (month.isBefore(end)) {
+      final overview = await reader.watchOverview(month).first;
+      if (overview.isDemo) throw StateError('Demo');
+      final nextMonth = DateTime(month.year, month.month + 1);
+      total += expenseInRange(
+        overview.transactions,
+        month.isAfter(start) ? month : start,
+        nextMonth.isBefore(end) ? nextMonth : end,
+      );
+      month = nextMonth;
+    }
+    final range =
+        '${_date(start)} đến ${_date(end.subtract(const Duration(microseconds: 1)))}';
+    return total == 0
+        ? 'Chưa có khoản chi trong khoảng $range.'
+        : 'Tổng chi trong khoảng $range là ${formatVnd(total)}.';
+  }
 
   String _answer(AssistantRequest request, List<TaskDto> tasks) {
     final question = request.text.toLowerCase();
-    if ([
-      'chi tiêu',
-      'số dư',
-      'thanh toán',
-      'đầu tư',
-      'hóa đơn',
-    ].any(question.contains)) {
-      return 'Mình đang ở chế độ mô phỏng và hiện có thể giúp bạn xem công việc. Dữ liệu tài chính chưa được kết nối.';
+    if (['thanh toán', 'đầu tư', 'hóa đơn'].any(question.contains)) {
+      return 'Mình đang ở chế độ mô phỏng và hiện có thể giúp bạn xem công việc. Bạn có thể hỏi thêm về tổng chi hoặc số dư.';
     }
     final start = request.query.start.toLocal();
     final end = request.query.end.toLocal();

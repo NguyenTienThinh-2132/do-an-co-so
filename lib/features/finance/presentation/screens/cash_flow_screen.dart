@@ -17,7 +17,8 @@ String cashFlowTimestamp(DateTime value) {
 }
 
 class CashFlowScreen extends StatefulWidget {
-  const CashFlowScreen({super.key, required this.controller});
+  const CashFlowScreen({super.key, required this.controller, this.onPlanning});
+  final VoidCallback? onPlanning;
   final DashboardController controller;
   @override
   State<CashFlowScreen> createState() => _CashFlowScreenState();
@@ -42,8 +43,12 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
+      isDismissible: _controller.expenseCapture == null,
+      enableDrag: _controller.expenseCapture == null,
       builder: (_) => ExpenseSheet(
         onSave: _controller.addExpense,
+        capture: _controller.expenseCapture,
+        onReconciled: _controller.showResolvedExpense,
         date: _controller.clock(),
         isDemo: data.isDemo,
         isPersistent: data.isPersistent,
@@ -355,6 +360,13 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
                 ),
               ),
             ),
+            if (widget.onPlanning != null)
+              IconButton(
+                color: Colors.white,
+                tooltip: 'Khoản dự kiến và dự báo',
+                onPressed: widget.onPlanning,
+                icon: const Icon(Icons.event_note),
+              ),
             TextButton.icon(
               key: const ValueKey('cashflow-select-month'),
               onPressed: _selectMonth,
@@ -707,6 +719,14 @@ class _CashFlowScreenState extends State<CashFlowScreen> {
               Text('Danh mục: ${categoryAppearance(transaction.category).$3}'),
               const SizedBox(height: 8),
               Text('Thời gian: ${cashFlowTimestamp(transaction.occurredAt)}'),
+              for (final source in transaction.sources) ...[
+                const SizedBox(height: 8),
+                Text(
+                  source.kind == 'receipt'
+                      ? 'Hóa đơn${source.day == null ? '' : ' · ${source.day}'}'
+                      : 'Đã đối soát thông báo ngân hàng',
+                ),
+              ],
               const SizedBox(height: 20),
               const Text(
                 'Ghi chú',

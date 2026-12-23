@@ -1,6 +1,7 @@
 class FinanceRuleException implements Exception {
-  const FinanceRuleException(this.message);
+  const FinanceRuleException(this.message, {this.statusCode});
   final String message;
+  final int? statusCode;
   @override
   String toString() => message;
 }
@@ -13,6 +14,7 @@ class Jar {
     required this.styleKey,
     required this.allocationBps,
     this.allocatedAmount = 0,
+    this.adjustedAmount = 0,
     this.spentAmount = 0,
     this.isDefault = false,
     this.isDeleted = false,
@@ -23,10 +25,12 @@ class Jar {
   final String styleKey;
   final int allocationBps;
   final int allocatedAmount;
+  final int adjustedAmount;
   final int spentAmount;
   final bool isDefault;
   final bool isDeleted;
-  int get remainingAmount => isDeleted ? 0 : allocatedAmount - spentAmount;
+  int get availableFunds => allocatedAmount + adjustedAmount;
+  int get remainingAmount => isDeleted ? 0 : availableFunds - spentAmount;
   Jar copyWith({
     int? allocationBps,
     int? allocatedAmount,
@@ -39,6 +43,7 @@ class Jar {
     styleKey: styleKey,
     allocationBps: allocationBps ?? this.allocationBps,
     allocatedAmount: allocatedAmount ?? this.allocatedAmount,
+    adjustedAmount: adjustedAmount,
     spentAmount: spentAmount ?? this.spentAmount,
     isDefault: isDefault,
     isDeleted: isDeleted ?? this.isDeleted,
@@ -50,6 +55,7 @@ class Jar {
     'style': styleKey,
     'bps': allocationBps,
     'allocated': allocatedAmount,
+    if (adjustedAmount != 0) 'adjusted': adjustedAmount,
     'spent': spentAmount,
     'default': isDefault,
     'deleted': isDeleted,
@@ -61,6 +67,7 @@ class Jar {
     styleKey: json['style'] as String,
     allocationBps: json['bps'] as int,
     allocatedAmount: json['allocated'] as int,
+    adjustedAmount: json['adjusted'] as int? ?? 0,
     spentAmount: json['spent'] as int,
     isDefault: json['default'] as bool,
     isDeleted: json['deleted'] as bool? ?? false,

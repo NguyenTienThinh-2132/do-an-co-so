@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_background"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" android:importantForAccessibility="no"
+        android:src="@drawable/widget_nhac_viec"/>
+    <LinearLayout android:orientation="horizontal" android:baselineAligned="false"
+        android:layout_width="match_parent" android:layout_height="match_parent"
+        android:paddingLeft="14dp" android:paddingTop="8dp" android:paddingBottom="8dp">
+        <LinearLayout android:orientation="vertical" android:gravity="center_vertical"
+            android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="56">
+            <LinearLayout android:id="@+id/widget_cash_row" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content">
+                <TextView android:id="@+id/widget_caption"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:maxLines="2" android:ellipsize="end" android:textStyle="bold"
+                    android:textSize="15sp" android:textColor="#211539"
+                    android:text="Ghé FinAI chút nha"/>
+                <TextView android:id="@+id/widget_expense_label"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp" android:maxLines="1"
+                    android:textSize="11sp" android:textColor="#211539"
+                    android:text="Chi hôm nay"/>
+                <TextView android:id="@+id/widget_expense"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:maxLines="1" android:ellipsize="end" android:textStyle="bold"
+                    android:textSize="17sp" android:textColor="#211539"
+                    android:text="Mở FinAI để cập nhật"/>
+            </LinearLayout>
+            <LinearLayout android:id="@+id/widget_task_row" android:orientation="vertical"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:paddingTop="4dp" android:paddingBottom="4dp">
+                <TextView android:id="@+id/widget_task"
+                    android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:maxLines="1" android:ellipsize="end"
+                    android:textSize="12sp" android:textColor="#211539"
+                    android:text="Mở FinAI để cập nhật"/>
+            </LinearLayout>
+        </LinearLayout>
+        <FrameLayout android:layout_width="0dp" android:layout_height="match_parent"
+            android:layout_weight="44"/>
+    </LinearLayout>
+</FrameLayout>

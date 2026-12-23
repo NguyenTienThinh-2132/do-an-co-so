@@ -20,6 +20,9 @@ void main() {
     expect(matcher.match('TECHCOMBANK - MOBILE')?.id, 'tcb');
     expect(matcher.match('MB.Bank')?.id, 'mb');
     expect(matcher.match('CAKE by VPBank')?.id, 'cake');
+    expect(matcher.match('VPBank NEO')?.id, 'vpb');
+    expect(matcher.match('Agribank Plus')?.id, 'vba');
+    expect(matcher.match('MyVIB')?.id, 'vib');
   });
   test('ngân hàng số và tên cũ vẫn là đúng mục riêng', () {
     expect(matcher.match('Timo by BVBank')?.id, 'timo');

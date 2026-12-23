@@ -16,20 +16,39 @@ import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
     private var permissionResult: MethodChannel.Result? = null
+    private val voice = VoiceSession(this)
+    private val speechInput = TV3SpeechInput(this)
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        voice.bind(MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finai/voice"))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "finai/tv3/native")
             .setMethodCallHandler { call, result ->
                 try {
                     val reminders = TV3Reminders(this)
                     when (call.method) {
+                        "recognizeSpeech" -> speechInput.start(result)
                         "isAccessGranted" -> result.success(listenerAccess())
-                        "openAccessSettings" -> { startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); result.success(null) }
+                        "openAccessSettings" -> { openListenerSettings(); result.success(null) }
                         "canNotify" -> result.success(reminders.canNotify())
                         "canScheduleExact" -> result.success(reminders.canScheduleExact())
                         "openExactAlarmSettings" -> {
                             if (Build.VERSION.SDK_INT >= 31) startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:$packageName")))
                             result.success(null)
+                        }
+                        "openNotificationSettings" -> {
+                            startActivity(if (Build.VERSION.SDK_INT >= 26)
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName")))
+                            result.success(null)
+                        }
+                        "isFirstOpen" -> {
+                            // Gắn với lần cài đặt: cài lại app thì quyền mất nên cần hỏi lại.
+                            val installed = packageManager.getPackageInfo(packageName, 0).firstInstallTime
+                            val prefs = getSharedPreferences("tv3_native", MODE_PRIVATE)
+                            val key = "asked_" + call.argument<String>("permission")!!
+                            val first = prefs.getLong(key, 0) != installed
+                            if (first) prefs.edit().putLong(key, installed).commit()
+                            result.success(first)
                         }
                         "requestNotifications" -> {
                             if (Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
@@ -40,6 +59,26 @@ class MainActivity : FlutterActivity() {
                                 permissionResult = result
                                 requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 4301)
                             }
+                        }
+                        "publishHomeWidget" -> {
+                            val saved = FinAiHomeWidget.save(this, call.arguments<Map<String, Any?>>()!!)
+                            if (!saved) result.error("unavailable", "Chưa lưu được widget.", null)
+                            else { FinAiHomeWidget.update(this); result.success(null) }
+                        }
+                        "clearHomeWidget" -> {
+                            if (!FinAiHomeWidget.prefs(this).edit().clear().commit()) {
+                                result.error("unavailable", "Chưa xóa được widget.", null)
+                            } else { FinAiHomeWidget.update(this); result.success(null) }
+                        }
+                        "listBankDrafts" -> TV3Store(this).use { result.success(it.listDrafts()) }
+                        "stageBankDraft" -> TV3Store(this).use {
+                            it.stageDraft(call.arguments<Map<String, Any?>>()!!)
+                            result.success(null)
+                        }
+                        "changeBankDraft" -> TV3Store(this).use {
+                            it.changeDraft(call.argument<Map<String, Any?>>("draft")!!,
+                                call.argument<String>("expected")!!)
+                            result.success(null)
                         }
                         "getPending" -> TV3Store(this).use { result.success(it.pending()) }
                         "acknowledge" -> TV3Store(this).use {
@@ -84,6 +123,21 @@ class MainActivity : FlutterActivity() {
                 override fun onCancel(arguments: Any?) { TV3Events.sink = null }
             })
         captureTap(intent)
+        // Một số máy ngắt dịch vụ đọc thông báo khi app bị dọn; xin Android nối lại lúc mở app.
+        if (listenerAccess()) try {
+            android.service.notification.NotificationListenerService.requestRebind(
+                ComponentName(this, TV3NotificationListener::class.java))
+        } catch (_: Exception) {}
+    }
+    /** Android 11 trở lên mở thẳng công tắc của đúng app này, máy cũ mở danh sách. */
+    private fun openListenerSettings() {
+        val component = ComponentName(this, TV3NotificationListener::class.java).flattenToString()
+        if (Build.VERSION.SDK_INT >= 30) try {
+            startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS)
+                .putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, component))
+            return
+        } catch (_: android.content.ActivityNotFoundException) {}
+        startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
     }
     private fun listenerAccess(): Boolean {
         val component = ComponentName(this, TV3NotificationListener::class.java)
@@ -92,7 +146,23 @@ class MainActivity : FlutterActivity() {
             ?.split(":")?.any { ComponentName.unflattenFromString(it) == component } == true
     }
     private fun captureTap(intent: Intent?) {
-        if (intent?.action != "finai.tv3.OPEN_TASK") return
+        intent ?: return
+        val action = intent.action ?: return
+        if (action == FinAiHomeWidget.OPEN_CASH || action == FinAiHomeWidget.OPEN_TASK) {
+            val taskId = intent.getStringExtra("taskId")?.takeIf { it.length in 1..128 }
+            val cash = action == FinAiHomeWidget.OPEN_CASH
+            val kind = if (cash) "cashOpen" else if (taskId == null) "tasksOpen" else "taskOpen"
+            TV3Events.append(this, "widget:${java.util.UUID.randomUUID()}", kind,
+                if (cash || taskId == null) emptyMap() else mapOf("taskId" to taskId))
+            intent.setAction(null)
+            return
+        }
+        if (action == TV3PendingNotice.OPEN) {
+            TV3Events.append(this, "pending:${java.util.UUID.randomUUID()}", "pendingOpen", emptyMap())
+            intent.setAction(null)
+            return
+        }
+        if (action != "finai.tv3.OPEN_TASK") return
         val id = intent.getStringExtra("taskId") ?: return
         val token = intent.getStringExtra("token") ?: return
         if (id.length !in 1..128 || token.length !in 1..128) return
@@ -104,12 +174,25 @@ class MainActivity : FlutterActivity() {
     override fun onResume() { super.onResume(); TV3Reminders(this).restore() }
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        voice.permission(requestCode, grantResults)
+        speechInput.permissionResult(requestCode, grantResults)
         if (requestCode == 4301) {
             permissionResult?.success(TV3Reminders(this).canNotify())
             permissionResult = null
         }
     }
+    @Deprecated("Uses the platform speech activity result")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        speechInput.activityResult(requestCode, resultCode, data)
+    }
+    override fun onStop() {
+        voice.stop()
+        super.onStop()
+    }
     override fun onDestroy() {
+        voice.stop()
+        speechInput.close()
         permissionResult?.error("unavailable", "Activity đã đóng.", null)
         permissionResult = null
         TV3Events.sink = null

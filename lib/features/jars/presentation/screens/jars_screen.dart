@@ -13,9 +13,11 @@ class JarsScreen extends StatelessWidget {
     super.key,
     required this.controller,
     this.moneyVisible = true,
+    this.onPlanning,
   });
   final JarsController controller;
   final bool moneyVisible;
+  final VoidCallback? onPlanning;
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
@@ -82,6 +84,12 @@ class JarsScreen extends StatelessWidget {
               ],
             ),
           ),
+          if (onPlanning != null)
+            TextButton.icon(
+              onPressed: onPlanning,
+              icon: const Icon(Icons.tune),
+              label: const Text('Hạn mức, cân bằng và mục tiêu'),
+            ),
           Expanded(
             child: controller.loading
                 ? const Center(child: CircularProgressIndicator())
@@ -128,7 +136,9 @@ class JarsScreen extends StatelessWidget {
                           Expanded(
                             child: OutlinedButton.icon(
                               key: const ValueKey('edit-ratios'),
-                              onPressed: () => _editRatios(context, data),
+                              onPressed: data.jars.isEmpty
+                                  ? null
+                                  : () => _editRatios(context, data),
                               icon: const Icon(Icons.tune_rounded, size: 18),
                               label: const Text(
                                 'Chỉnh tỷ lệ',
@@ -296,7 +306,7 @@ class JarsScreen extends StatelessWidget {
           width: double.infinity,
           child: FilledButton.icon(
             key: const ValueKey('allocate-money'),
-            onPressed: data.unallocated <= 0
+            onPressed: data.jars.isEmpty || data.unallocated <= 0
                 ? null
                 : () => _allocate(context, data),
             style: FilledButton.styleFrom(
@@ -362,7 +372,7 @@ class JarsScreen extends StatelessWidget {
   void _add(BuildContext context) => _openForm(
     context,
     AddJarSheet(repository: controller.repository),
-    'Đã thêm hũ với tỷ lệ 0%. Chỉnh tỷ lệ để hũ nhận tiền nhé.',
+    'Đã thêm hũ.',
   );
   void _editRatios(BuildContext context, JarOverview data) => _openForm(
     context,
@@ -403,6 +413,13 @@ class JarsScreen extends StatelessWidget {
         MoneyText(jar.allocatedAmount, visible: moneyVisible),
       ),
       const SizedBox(height: 16),
+      if (jar.adjustedAmount != 0) ...[
+        _detail(
+          'Thu và chuyển hũ ròng',
+          MoneyText(jar.adjustedAmount, visible: moneyVisible, signed: true),
+        ),
+        const SizedBox(height: 16),
+      ],
       _detail('Đã chi', MoneyText(jar.spentAmount, visible: moneyVisible)),
       const SizedBox(height: 16),
       _detail(
@@ -419,25 +436,19 @@ class JarsScreen extends StatelessWidget {
         style: TextStyle(fontSize: 12, height: 1.5, color: AppColors.muted),
       ),
       const SizedBox(height: 20),
-      if (jar.isDefault)
-        const Text(
-          'Hũ mặc định được giữ lại. Chỉ hũ tự thêm mới có thể xóa.',
-          style: TextStyle(fontSize: 12, color: AppColors.muted),
-        )
-      else
-        SizedBox(
-          width: double.infinity,
-          child: OutlinedButton.icon(
-            key: const ValueKey('delete-jar'),
-            style: OutlinedButton.styleFrom(foregroundColor: AppColors.pink),
-            onPressed: () {
-              deleteRequested = true;
-              Navigator.pop(context);
-            },
-            icon: const Icon(Icons.delete_outline_rounded),
-            label: const Text('Xóa hũ'),
-          ),
+      SizedBox(
+        width: double.infinity,
+        child: OutlinedButton.icon(
+          key: const ValueKey('delete-jar'),
+          style: OutlinedButton.styleFrom(foregroundColor: AppColors.pink),
+          onPressed: () {
+            deleteRequested = true;
+            Navigator.pop(context);
+          },
+          icon: const Icon(Icons.delete_outline_rounded),
+          label: const Text('Xóa hũ'),
         ),
+      ),
     ]);
     if (!deleteRequested || !context.mounted) return;
     final data = controller.overview;
@@ -538,7 +549,7 @@ class JarsScreen extends StatelessWidget {
     ),
     const SizedBox(height: 16),
     const Text(
-      'Chạm vào hũ tự thêm rồi chọn “Xóa hũ”. Tiền còn lại trả về phần chưa phân bổ; bạn chọn hũ nhận tỷ lệ, còn lịch sử cũ được giữ lại. Sáu hũ mặc định không bị xóa.',
+      'Chạm vào hũ rồi chọn “Xóa hũ”. Tiền còn lại trả về phần chưa phân bổ. Nếu còn hũ khác, hãy chọn hũ nhận tỷ lệ. Lịch sử cũ được giữ lại.',
     ),
   ]);
 

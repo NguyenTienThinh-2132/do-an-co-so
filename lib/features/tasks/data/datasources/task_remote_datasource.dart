@@ -64,6 +64,9 @@ class TaskRemoteDatasource {
     ['tasks'],
     expectedStatus: 201,
     body: TaskApiMapper.draftToJson(draft),
+    headers: draft.requestId == null
+        ? null
+        : {'Idempotency-Key': draft.requestId!},
     decode: (response) => TaskApiMapper.fromJson(_json(response)),
   );
 
@@ -106,6 +109,7 @@ class TaskRemoteDatasource {
     required T Function(http.Response) decode,
     Map<String, String>? query,
     Map<String, Object?>? body,
+    Map<String, String>? headers,
   }) async {
     final abort = Completer<void>();
     final uri = _baseUrl.replace(
@@ -120,6 +124,7 @@ class TaskRemoteDatasource {
       uri,
       abortTrigger: abort.future,
     )..headers['accept'] = 'application/json';
+    if (headers != null) request.headers.addAll(headers);
     if (body != null) {
       request.headers['content-type'] = 'application/json; charset=utf-8';
       request.bodyBytes = utf8.encode(jsonEncode(body));

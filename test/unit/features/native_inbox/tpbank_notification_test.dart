@@ -40,6 +40,10 @@ void main() {
     expect(r.status, BankNoticeStatus.parsed);
     expect(r.direction, BankMoneyDirection.expense);
     expect(r.amountVnd, 75000);
+    expect(
+      r.transactionAt,
+      DateTime.parse(fixture['expected']['transactionAtUtc'] as String),
+    );
     expect(r.description, contains('THU NGHIEM'));
     expect(r.description, contains('[ACCOUNT]'));
     expect(r.description, isNot(contains('[REFERENCE]')));
@@ -51,6 +55,10 @@ void main() {
         final r = parser.parse(event(bankId: bank.id));
         expect(r.status, BankNoticeStatus.parsed, reason: bank.name);
         expect(r.amountVnd, 75000);
+        expect(
+          r.transactionAt,
+          DateTime.parse(fixture['expected']['transactionAtUtc'] as String),
+        );
         expect(r.direction, BankMoneyDirection.expense);
       }
     },
@@ -61,6 +69,10 @@ void main() {
     );
     expect(r.direction, BankMoneyDirection.income);
     expect(r.amountVnd, 75000);
+    expect(
+      r.transactionAt,
+      DateTime.parse(fixture['expected']['transactionAtUtc'] as String),
+    );
   });
   test('thiếu dấu và nhiều PS không được đoán', () {
     for (final body in [

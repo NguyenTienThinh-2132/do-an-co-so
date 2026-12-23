@@ -1,5 +1,11 @@
 enum FinanceCategory { food, transport, shopping, education, housing, other }
 
+class TransactionProvenance {
+  const TransactionProvenance(this.kind, this.day);
+  final String kind;
+  final String? day;
+}
+
 class DashboardTransaction {
   const DashboardTransaction({
     required this.id,
@@ -9,6 +15,7 @@ class DashboardTransaction {
     required this.category,
     this.jarId,
     this.note,
+    this.sources = const [],
   });
 
   final String id;
@@ -20,6 +27,7 @@ class DashboardTransaction {
   final FinanceCategory category;
   final String? jarId;
   final String? note;
+  final List<TransactionProvenance> sources;
 }
 
 class UpcomingEntry {
@@ -103,6 +111,14 @@ class ExpenseSource {
 /// repositories without making the dashboard own a second transaction ledger.
 abstract interface class DashboardReader {
   Stream<DashboardOverview> watchOverview(DateTime month);
+}
+
+/// Ghi thu, sửa và xóa giao dịch đã có trong sổ. [ExpenseDraft.amount] luôn
+/// dương; chiều thu/chi của giao dịch cũ được giữ nguyên khi sửa.
+abstract interface class TransactionEditor {
+  Future<void> recordIncome(ExpenseDraft draft);
+  Future<void> updateTransaction(String id, ExpenseDraft draft);
+  Future<void> deleteTransaction(String id, String requestId);
 }
 
 abstract interface class ExpenseWriter {

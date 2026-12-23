@@ -151,4 +151,46 @@ void main() {
     expect(parts.values.reduce((a, b) => a + b), 999999999999);
     expect(parts['necessities'], 549999999999);
   });
+
+  test('ghi thu, sửa, xóa gọi đúng đường dẫn; máy chủ cũ báo rõ', () async {
+    final calls = <String>[];
+    var old = false;
+    final client = MockClient((r) async {
+      calls.add('${r.method} ${r.url.path} ${r.headers['Idempotency-Key']}');
+      return old
+          ? http.Response(
+              jsonEncode({'message': 'Cannot DELETE /finance/transactions/a'}),
+              404,
+            )
+          : http.Response('{"id":"a"}', 200);
+    });
+    final repo = RemoteFinanceRepository(
+      client: client,
+      baseUrl: Uri.parse('http://localhost/x/'),
+    );
+    final draft = ExpenseDraft(
+      title: 'Lương',
+      amount: 25000,
+      category: FinanceCategory.other,
+      occurredAt: DateTime(2026, 11, 13),
+      requestId: 'k',
+    );
+    await repo.recordIncome(draft);
+    await repo.updateTransaction('a', draft);
+    await repo.deleteTransaction('a', 'd');
+    expect(calls, [
+      'POST /x/finance/incomes k',
+      'PUT /x/finance/transactions/a k',
+      'DELETE /x/finance/transactions/a d',
+    ]);
+    old = true;
+    await expectLater(
+      repo.deleteTransaction('a', 'd'),
+      throwsA(
+        predicate<Object>((e) => '$e'.contains('Máy chủ chưa có chức năng')),
+      ),
+    );
+    await repo.dispose();
+    client.close();
+  });
 }

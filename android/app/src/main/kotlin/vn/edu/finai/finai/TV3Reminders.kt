@@ -51,6 +51,7 @@ class TV3Reminders(private val context: Context) {
         TV3Store(context).use { it.removeReminder(id) }
     }
     fun restore() {
+        try { TV3PendingNotice(context).scheduleEvening() } catch (_: Exception) {}
         if (!canScheduleExact() || !canNotify()) return
         TV3Store(context).use { store ->
             store.reminders().filter { !it.fired && it.at > System.currentTimeMillis() - 86400000L }

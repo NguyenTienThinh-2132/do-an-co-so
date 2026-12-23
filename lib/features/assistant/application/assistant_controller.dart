@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/types/app_failure.dart';
+import '../../jars/domain/jar_repository.dart';
 import '../../tasks/domain/entities/task_query.dart';
 import '../domain/assistant_models.dart';
 
@@ -31,15 +32,64 @@ class AssistantController extends ChangeNotifier {
   int _id = 0;
   bool _disposed = false;
 
+  AssistantAction? _action;
+  bool _acting = false;
+  String? _actionError;
+
+  /// Đề nghị đang chờ người dùng xác nhận.
+  AssistantAction? get action => _action;
+  bool get acting => _acting;
+  String? get actionError => _actionError;
+
+  Future<void> confirmAction() async {
+    final action = _action;
+    if (_disposed || _acting || action == null) return;
+    _acting = true;
+    _actionError = null;
+    notifyListeners();
+    try {
+      final done = await action.run();
+      if (_disposed) return;
+      _action = null;
+      _messages.add(
+        ChatMessage(
+          id: (++_id).toString(),
+          role: ChatRole.assistant,
+          text: done,
+          createdAt: _now().toUtc(),
+        ),
+      );
+    } on FinanceRuleException catch (error) {
+      _actionError = error.message;
+    } catch (_) {
+      _actionError = 'Chưa lưu được. Bạn thử lại nhé.';
+    }
+    if (_disposed) return;
+    _acting = false;
+    notifyListeners();
+  }
+
+  void dismissAction() {
+    if (_disposed || _acting || _action == null) return;
+    _action = null;
+    _actionError = null;
+    notifyListeners();
+  }
+
   bool send(
     String text, {
     AssistantScenario scenario = AssistantScenario.success,
   }) {
-    if (_disposed || _replying || text.trim().isEmpty) return false;
+    if (_disposed || _replying || _acting || text.trim().isEmpty) return false;
     final request = AssistantRequest(
       text: text,
       query: query,
       scenario: scenario,
+      history: _messages.reversed
+          .take(6)
+          .toList()
+          .reversed
+          .toList(growable: false),
     );
     _messages.add(
       ChatMessage(
@@ -57,7 +107,9 @@ class AssistantController extends ChangeNotifier {
     if (_disposed || _replying || _failedRequest == null) return;
     // Kịch bản lỗi cố định được retry bằng success, không tự lặp lỗi vô hạn.
     final old = _failedRequest!;
-    _start(AssistantRequest(text: old.text, query: old.query));
+    _start(
+      AssistantRequest(text: old.text, query: old.query, history: old.history),
+    );
   }
 
   void _start(AssistantRequest request) {
@@ -67,6 +119,9 @@ class AssistantController extends ChangeNotifier {
     _replying = true;
     _failure = null;
     _failedRequest = null;
+    _action = null;
+    _actionError = null;
+    AssistantAction? offered;
     notifyListeners();
     var response = '';
     try {
@@ -78,6 +133,8 @@ class AssistantController extends ChangeNotifier {
               switch (event) {
                 case AssistantText(:final text):
                   response += text;
+                case AssistantAction():
+                  offered = event;
                 case AssistantDone():
                   if (response.isNotEmpty) {
                     _messages.add(
@@ -89,6 +146,7 @@ class AssistantController extends ChangeNotifier {
                       ),
                     );
                   }
+                  _action = offered;
                   _replying = false;
                 case AssistantError(:final failure):
                   _failure = failure;

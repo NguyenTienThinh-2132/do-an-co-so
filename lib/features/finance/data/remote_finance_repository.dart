@@ -5,11 +5,19 @@ import 'package:http/http.dart' as http;
 
 import '../../dashboard/domain/dashboard_repository.dart';
 import '../../jars/domain/jar_repository.dart';
+import '../../receipts/domain/expense_reconciliation.dart';
 import '../../../core/utils/request_id.dart';
+import '../domain/finance_planning.dart';
 
 /// One remote ledger for Home, Jars and Cash Flow. The client is owned by the root.
 class RemoteFinanceRepository
-    implements DashboardReader, ExpenseWriter, JarRepository {
+    implements
+        DashboardReader,
+        ExpenseWriter,
+        JarRepository,
+        FinancePlanning,
+        ExpenseReconciler,
+        TransactionEditor {
   RemoteFinanceRepository({required this.client, required this.baseUrl});
   final http.Client client;
   final Uri baseUrl;
@@ -36,21 +44,41 @@ class RemoteFinanceRepository
           .then(http.Response.fromStream)
           .timeout(const Duration(seconds: 20));
       if (response.statusCode < 200 || response.statusCode >= 300) {
-        String? message;
+        String? message, code;
         try {
           final data = jsonDecode(response.body);
           if (data is Map && data['message'] is String) {
             message = data['message'] as String;
+            code = data['code'] as String?;
           }
         } catch (_) {}
+        // Backend cũ chưa có đường dẫn này; Nest trả "Cannot POST ...".
+        if (response.statusCode == 404 &&
+            (message?.startsWith('Cannot ') ?? false)) {
+          message = 'Máy chủ chưa có chức năng này. Cần cập nhật backend.';
+        }
+        if (code == 'expense_matches_changed') {
+          throw ExpenseMatchesChanged(message ?? 'Vui lòng đối soát lại.');
+        }
+        if (key != null && response.statusCode >= 500) {
+          throw const FinanceWriteUncertain(
+            'Chưa xác nhận được kết quả lưu. Hãy thử lại cùng khoản chi.',
+          );
+        }
         throw FinanceRuleException(
           message ?? 'Chưa xử lý được yêu cầu. Bạn thử lại nhé.',
+          statusCode: response.statusCode,
         );
       }
       return jsonDecode(response.body);
     } on FinanceRuleException {
       rethrow;
     } catch (_) {
+      if (key != null) {
+        throw const FinanceWriteUncertain(
+          'Chưa xác nhận được kết quả lưu. Hãy thử lại cùng khoản chi.',
+        );
+      }
       throw const FinanceRuleException(
         'Không kết nối được máy chủ. Kiểm tra backend và thử lại.',
       );
@@ -93,6 +121,27 @@ class RemoteFinanceRepository
     return output.stream;
   }
 
+  @override
+  Stream<FinancePayload> watchPlanning(DateTime month) => _watch(() async {
+    final data = await _request(
+      'GET',
+      'planning',
+      query: financeMonthQuery(month),
+    );
+    return FinancePayload.from(data as Map);
+  });
+
+  @override
+  Future<void> changePlanning(
+    String method,
+    String path,
+    FinancePayload body,
+    String requestId,
+  ) async {
+    await _request(method, path, body: body, key: requestId);
+    _changed();
+  }
+
   void _changed() {
     if (!_disposed) _changes.add(null);
   }
@@ -112,6 +161,7 @@ class RemoteFinanceRepository
   static Jar _jar(dynamic data) => Jar.fromJson({
     ...Map<String, dynamic>.from(data as Map),
     'allocated': _money(data['allocated']),
+    'adjusted': data['adjusted'] == null ? 0 : _money(data['adjusted']),
     'spent': _money(data['spent']),
   });
   static AllocationRecord _allocation(dynamic data) =>
@@ -128,10 +178,7 @@ class RemoteFinanceRepository
     final data = await _request(
       'GET',
       'overview',
-      query: {
-        'start': DateTime(month.year, month.month).toUtc().toIso8601String(),
-        'end': DateTime(month.year, month.month + 1).toUtc().toIso8601String(),
-      },
+      query: financeMonthQuery(month),
     );
     return DashboardOverview(
       balance: _money(data['balance']),
@@ -149,9 +196,23 @@ class RemoteFinanceRepository
             category: FinanceCategory.values.byName(t['category'] as String),
             jarId: t['jarId'] as String?,
             note: t['note'] as String?,
+            sources: [
+              for (final item in t['sources'] as List? ?? const [])
+                TransactionProvenance(
+                  item['kind'] as String,
+                  item['day'] as String?,
+                ),
+            ],
           ),
       ],
-      upcoming: const [],
+      upcoming: [
+        for (final row in (data['upcoming'] as List? ?? const []))
+          UpcomingEntry(
+            title: row['title'] as String,
+            amount: _money(row['amount']),
+            dueAt: DateTime.parse(row['dueAt'] as String).toLocal(),
+          ),
+      ],
       isDemo: data['isDemo'] == true,
       isPersistent: data['isPersistent'] == true,
     );
@@ -187,16 +248,115 @@ class RemoteFinanceRepository
       'POST',
       'expenses',
       key: draft.requestId ?? newRequestId(),
+      body: _expenseBody(draft),
+    );
+    _changed();
+  }
+
+  @override
+  Future<void> recordIncome(ExpenseDraft draft) async {
+    await _request(
+      'POST',
+      'incomes',
+      key: draft.requestId ?? newRequestId(),
+      body: _expenseBody(draft),
+    );
+    _changed();
+  }
+
+  @override
+  Future<void> updateTransaction(String id, ExpenseDraft draft) async {
+    await _request(
+      'PUT',
+      'transactions/${Uri.encodeComponent(id)}',
+      key: draft.requestId ?? newRequestId(),
+      body: _expenseBody(draft),
+    );
+    _changed();
+  }
+
+  @override
+  Future<void> deleteTransaction(String id, String requestId) async {
+    await _request(
+      'DELETE',
+      'transactions/${Uri.encodeComponent(id)}',
+      key: requestId,
+    );
+    _changed();
+  }
+
+  static Map<String, Object?> _expenseBody(ExpenseDraft draft) => {
+    'title': draft.title,
+    'amount': draft.amount.toString(),
+    'category': draft.category.name,
+    'occurredAt': draft.occurredAt.toUtc().toIso8601String(),
+    'jarId': draft.jarId,
+    'note': draft.note?.trim().isEmpty == true ? null : draft.note,
+  };
+
+  static ExpenseMatch _expenseMatch(dynamic entry) => ExpenseMatch(
+    id: entry['id'] as String,
+    title: entry['title'] as String,
+    amount: _money(entry['amount']),
+    occurredAt: DateTime.parse(entry['occurredAt'] as String),
+    sourceKinds: [
+      for (final kind in entry['sourceKinds'] as List)
+        ExpenseEvidenceKind.values.byName(kind as String),
+    ],
+  );
+
+  @override
+  Future<ExpenseMatchResult> findExpenseMatches({
+    required int amount,
+    required String day,
+    required List<ExpenseEvidence> evidence,
+    required bool includeNearby,
+  }) async {
+    final data = await _request(
+      'POST',
+      'expense-matches',
       body: {
-        'title': draft.title,
-        'amount': draft.amount.toString(),
-        'category': draft.category.name,
-        'occurredAt': draft.occurredAt.toUtc().toIso8601String(),
-        'jarId': draft.jarId,
-        'note': draft.note?.trim().isEmpty == true ? null : draft.note,
+        'amount': amount.toString(),
+        'day': day,
+        'includeNearby': includeNearby,
+        'evidence': evidence.map((item) => item.toJson()).toList(),
+      },
+    );
+    return ExpenseMatchResult([
+      for (final entry in data['matches'] as List) _expenseMatch(entry),
+    ], linked: data['linked'] == null ? null : _expenseMatch(data['linked']));
+  }
+
+  @override
+  Future<ExpenseReconcileResult> reconcileExpense(
+    ExpenseReconcileCommand command,
+  ) async {
+    final data = await _request(
+      'POST',
+      'expense-reconciliation',
+      key: command.requestId,
+      body: {
+        'expense': _expenseBody(command.expense),
+        'amount': command.expense.amount.toString(),
+        'day': command.day,
+        'includeNearby': command.includeNearby,
+        'evidence': command.evidence.map((item) => item.toJson()).toList(),
+        'reviewedIds': command.reviewedIds,
+        'targetId': command.targetId,
       },
     );
     _changed();
+    try {
+      return ExpenseReconcileResult(
+        data['id'] as String,
+        ExpenseResolution.values.byName(data['resolution'] as String),
+        DateTime.parse(data['occurredAt'] as String),
+      );
+    } catch (_) {
+      throw const FinanceWriteUncertain(
+        'Chưa xác nhận được kết quả lưu. Hãy thử lại cùng khoản chi.',
+      );
+    }
   }
 
   @override
